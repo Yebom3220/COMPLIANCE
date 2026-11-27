@@ -66,6 +66,19 @@ export {
 } from './auditSinks';
 export { withRetry, RetryOptions } from './retry';
 export {
+  ok,
+  err,
+  isOk,
+  isErr,
+  unwrap,
+  unwrapOr,
+  mapResult,
+  mapErr,
+  type Result,
+  type Ok,
+  type Err,
+} from './result';
+export {
   ProviderRegistry,
   ProviderRegistryAllProvidersFailedError,
   ConflictResolutionPolicy,
