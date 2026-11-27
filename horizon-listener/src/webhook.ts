@@ -231,6 +231,7 @@ export class HttpWebhookSender implements WebhookSender {
       'Content-Type': 'application/json',
       // Derived from the event id, so identical across retries of one event.
       'Idempotency-Key': idempotencyKey,
+      'X-Compliance-Schema-Version': String(WEBHOOK_SCHEMA_VERSION),
     };
 
     // The span covers the entire logical delivery (including retries), so it
