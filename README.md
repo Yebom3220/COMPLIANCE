@@ -33,6 +33,53 @@ This is a monorepo with three independent packages and a runnable examples direc
 
 Each package has its own `README.md`, tests, and `package.json`.
 
+## Rate limiting behind a proxy (`sep10-auth`)
+
+The `sep10-auth` rate limiter's default key generator uses `req.ip` to identify clients. If your
+app runs behind a load balancer, reverse proxy, or CDN and you have **not** configured Express to
+trust that proxy, `req.ip` will be the proxy's address for every request. The result: all clients
+share a single IP and get rate limited together, so one busy client can lock everyone else out.
+
+You must tell Express which proxies to trust so `req.ip` reflects the real client address.
+
+### Express
+
+```ts
+import express from 'express';
+
+const app = express();
+
+// Trust the first hop (e.g. a single load balancer / reverse proxy in front of the app).
+// Use a specific IP/CIDR list or a hop count that matches your deployment topology.
+app.set('trust proxy', 1);
+
+// ...register the sep10-auth middleware as usual
+```
+
+Set `trust proxy` to the number of proxy hops in front of your app, or to an explicit list of
+trusted proxy addresses/subnets (e.g. `app.set('trust proxy', '10.0.0.0/8')`). Avoid
+`app.set('trust proxy', true)` in production unless every request is guaranteed to pass through a
+trusted proxy — otherwise clients can spoof `X-Forwarded-For` and evade the limiter.
+
+### Fastify
+
+Fastify does not use Express's `trust proxy` setting; configure `trustProxy` on the Fastify
+instance instead:
+
+```ts
+import Fastify from 'fastify';
+
+const app = Fastify({
+  // Trust the first hop, or pass an explicit list of trusted proxy addresses/subnets.
+  trustProxy: 1,
+});
+
+// ...register the sep10-auth middleware as usual
+```
+
+As with Express, prefer a hop count or explicit proxy list over `trustProxy: true` so clients
+cannot spoof `X-Forwarded-For` to bypass the rate limiter.
+
 ## Examples
 
 Runnable examples live under [`examples/`](./examples). Each is a self-contained npm workspace
@@ -159,7 +206,7 @@ each package independently.
 
 ### Working with a single package
 
-If you only need to work on one adapter:
+If you only need to work on 
 
 ```bash
 # Install and test sep10-auth
@@ -268,3 +315,4 @@ issues using simple heuristics. It requires a `GITHUB_TOKEN` with repo access to
 - #989: sep10-auth: add a session revocation endpoint
 <!-- handsoff-issue-983 -->
 - #983: sep10-auth: publish a JWKS endpoint for asymmetric tokens
+/* … truncated 4134 chars — edit only what you need near the top … */
