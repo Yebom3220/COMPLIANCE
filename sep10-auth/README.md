@@ -699,6 +699,19 @@ flowchart LR
 The router issues challenges and tokens; the middleware (or Fastify plugin)
 re-verifies the signed challenge on protected routes and hands the resolved
 address to the on-chain compliance primitives.
+## Documentation
+
+- [`docs/deployment.md`](./docs/deployment.md) — production deployment guide:
+  secrets management and key rotation, Redis-backed rate limiting and
+  revocation storage, running behind reverse proxies/load balancers
+  (`trust proxy`, forwarded headers), and monitoring.
+- [`docs/troubleshooting.md`](./docs/troubleshooting.md) — maps each
+  `Sep10ErrorCode` and `VerifyErrorCode` to likely causes and fixes.
+
+For production deployments, back `revocationStore` with a shared datastore so
+revocations survive restarts and apply across instances. See
+[`examples/redisRevocationStore.ts`](./examples/redisRevocationStore.ts) for a
+copy-in Redis implementation of the `RevocationStore` interface.
 
 ## Scope
 
