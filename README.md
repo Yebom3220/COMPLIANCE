@@ -266,3 +266,5 @@ issues using simple heuristics. It requires a `GITHUB_TOKEN` with repo access to
 
 <!-- handsoff-issue-989 -->
 - #989: sep10-auth: add a session revocation endpoint
+<!-- handsoff-issue-983 -->
+- #983: sep10-auth: publish a JWKS endpoint for asymmetric tokens
