@@ -24,7 +24,7 @@
     "@compliance-adapters/metrics": "*",
     "@compliance-adapters/tracing": "*",
     "@compliance-adapters/tracing-types": "*",
-    "redis": "^4.7.0"
+    "ioredis": "^5.4.1"
   },
   "devDependencies": {
     "typescript": "^5.5.4",
