@@ -497,6 +497,16 @@ export interface SyncResult {
   };
 }
 
+/**
+ * JSON Schema (draft 2020-12) for the {@link SyncResult} report emitted by
+ * {@link syncSanctionsToDenylist} (and printed by `--json`). Kept in sync with
+ * the TypeScript type by `sync-report.schema.test.ts`.
+ *
+ * The canonical document lives at `sanctions-oracle/sync-report.schema.json`.
+ */
+export const SYNC_REPORT_SCHEMA_ID =
+  'https://github.com/stellar-compliance-kit/sanctions-oracle/sync-report.schema.json';
+
 interface FlaggedAddressWithSource {
   address: string;
   source: string;
