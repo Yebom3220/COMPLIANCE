@@ -45,7 +45,18 @@ export {
   type WebhookSender,
   type HttpWebhookSenderOptions,
 } from './webhook';
-export { createWebhookForwarder, type WebhookForwarderOptions } from './factory';
+export {
+  createWebhookForwarder,
+  createForwarder,
+  type WebhookForwarderOptions,
+  type ForwarderOptions,
+} from './factory';
+export {
+  KafkaForwarder,
+  type EventForwarder,
+  type KafkaForwarderOptions,
+  type KafkaProducer,
+} from './forwarder';
 export {
   MetricsRegistry,
   NoopMetricsRegistry,
