@@ -15,7 +15,9 @@
  *
  * Gauges
  * ──────
- * ledger_lag  — latest ledger reported by RPC minus the last processed ledger
+ * listener_lag_ledgers — latest ledger reported by RPC minus the last processed
+ *                        ledger (stable name, independent of the prefix)
+ * <prefix>_ledger_lag  — deprecated alias of `listener_lag_ledgers`
  */
 
 import {
@@ -36,6 +38,13 @@ export type { Counter, Gauge, Histogram, Outcome };
 export type Phase = 'rpc_poll' | 'event_relay' | 'webhook' | 'rpc_failover';
 
 const PHASES: Phase[] = ['rpc_poll', 'event_relay', 'webhook', 'rpc_failover'];
+
+/**
+ * Canonical name of the lag gauge: how many ledgers the listener is behind the
+ * chain head. Kept unprefixed so operator alerting rules written against the
+ * documented name keep working regardless of `prefix`.
+ */
+export const LISTENER_LAG_LEDGERS_METRIC = 'listener_lag_ledgers';
 
 /** `prefix` defaults to `horizon_listener`. */
 export type MetricsRegistryOptions = PhaseMetricsRegistryOptions<Phase>;
@@ -117,12 +126,15 @@ export class MetricsRegistry extends GenericMetricsRegistry<Phase> {
    * ```
    */
   override expose(): string {
-    const lagName = `${this.gaugePrefix}_ledger_lag`;
+    const legacyName = `${this.gaugePrefix}_ledger_lag`;
+    const name = LISTENER_LAG_LEDGERS_METRIC;
     const dlqName = `${this.gaugePrefix}_dlq_size`;
     return (
       super.expose() +
-      `# HELP ${lagName} Latest ledger minus last processed ledger\n` +
-      `# TYPE ${lagName} gauge\n${lagName} ${this.ledgerLag}\n` +
+      `# HELP ${name} Number of ledgers the listener is behind the chain head\n` +
+      `# TYPE ${name} gauge\n${name} ${this.ledgerLag}\n` +
+      `# HELP ${legacyName} Deprecated alias of ${name}\n` +
+      `# TYPE ${legacyName} gauge\n${legacyName} ${this.ledgerLag}\n` +
       `# HELP ${dlqName} Current number of dead-lettered events\n` +
       `# TYPE ${dlqName} gauge\n${dlqName} ${this.dlqSize}\n`
     );
