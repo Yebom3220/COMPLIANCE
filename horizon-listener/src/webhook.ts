@@ -125,6 +125,30 @@ export interface HttpWebhookSenderOptions {
   batchSize?: number;
   /** Maximum time (ms) an event waits in a partial batch. Defaults to 1000. */
   batchMaxWaitMs?: number;
+  /** When `false`, no `traceparent` header is sent. Defaults to `true`. */
+  propagateTraceContext?: boolean;
+  /** Custom undici dispatcher passed through to fetch (e.g. a pre-configured mTLS Agent). */
+  dispatcher?: unknown;
+}
+
+/** Maximum number of response-body characters included in error messages. */
+export const MAX_ERROR_BODY_CHARS = 2048;
+
+// Reads at most MAX_ERROR_BODY_CHARS of the body, strips control characters
+// and appends a marker when truncated, so large HTML error pages don't flood
+// logs or leak data.
+async function readErrorBody(response: Response): Promise<string> {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    return '';
+  }
+  // eslint-disable-next-line no-control-regex
+  const clean = text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').trim();
+  return clean.length > MAX_ERROR_BODY_CHARS
+    ? `${clean.slice(0, MAX_ERROR_BODY_CHARS)}…[truncated ${clean.length - MAX_ERROR_BODY_CHARS} chars]`
+    : clean;
 }
 
 /**
@@ -193,6 +217,11 @@ interface PendingDelivery {
  * ```
  */
 export class HttpWebhookSender implements WebhookSender {
+  /** Payload schema version sent in `X-Compliance-Schema-Version` (see `schemas/v<N>.json`). */
+  static readonly WEBHOOK_SCHEMA_VERSION = WEBHOOK_SCHEMA_VERSION;
+  /** Every schema version this sender can emit; each has a JSON Schema under `schemas/`. */
+  static readonly SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [WEBHOOK_SCHEMA_VERSION];
+
   private readonly url: string;
   private readonly signingSecrets: string[];
   private readonly fetchImpl: typeof fetch;
@@ -203,6 +232,8 @@ export class HttpWebhookSender implements WebhookSender {
   private readonly parentContext: TracingContext | undefined;
   private readonly batchSize: number;
   private readonly batchMaxWaitMs: number;
+  private readonly propagateTraceContext: boolean;
+  private readonly dispatcher: unknown;
   private buffer: PendingDelivery[] = [];
   private batchTimer: NodeJS.Timeout | undefined;
 
@@ -239,6 +270,8 @@ export class HttpWebhookSender implements WebhookSender {
     this.tracer = options.tracer ?? new NoopTracer();
     this.parentContext = options.parentContext;
     this.batchSize = Math.max(1, options.batchSize ?? 1);
+    this.propagateTraceContext = options.propagateTraceContext !== false;
+    this.dispatcher = options.dispatcher;
     this.batchMaxWaitMs = options.batchMaxWaitMs ?? 1000;
   }
 
@@ -266,6 +299,18 @@ export class HttpWebhookSender implements WebhookSender {
         this.batchTimer = setTimeout(() => void this.flush(), this.batchMaxWaitMs);
       }
     });
+  }
+
+  /**
+   * Delivers `events` immediately as a single `{ events: [...] }` request,
+   * bypassing the batch buffer. The idempotency key is derived from the event
+   * ids, so retries of the same batch can be deduplicated by receivers.
+   */
+  async sendBatch(events: RawContractEvent[]): Promise<void> {
+    if (events.length === 0) return;
+    const ids = events.map((e) => e.id);
+    const idempotencyKey = createHmac('sha256', 'batch').update(ids.join(',')).digest('hex');
+    await this.deliver(JSON.stringify({ events }), idempotencyKey, ids);
   }
 
   /**

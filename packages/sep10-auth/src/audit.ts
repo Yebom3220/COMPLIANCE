@@ -7,9 +7,9 @@
  * operations. Account addresses are redacted before they leave the process.
  */
 
-export type AuditEventType = "challenge" | "verify" | "revoke";
+export type AuditEventType = 'challenge' | 'verify' | 'revoke';
 
-export type AuditOutcome = "success" | "failure";
+export type AuditOutcome = 'success' | 'failure';
 
 export interface AuditEvent {
   /** The authentication operation that produced this event. */
@@ -51,7 +51,7 @@ export function redactAddress(address?: string | null): string | undefined {
   }
   const value = String(address);
   if (value.length <= 8) {
-    return "*".repeat(value.length);
+    return '*'.repeat(value.length);
   }
   return `${value.slice(0, 4)}...${value.slice(-4)}`;
 }
@@ -62,7 +62,7 @@ export function redactAddress(address?: string | null): string | undefined {
 export function buildAuditEvent(input: AuditEventInput): AuditEvent {
   const event: AuditEvent = {
     event: input.event,
-    outcome: input.outcome ?? "success",
+    outcome: input.outcome ?? 'success',
     timestamp: new Date().toISOString(),
   };
 
@@ -96,7 +96,7 @@ export class AuditLoggerHook {
 
   /** Whether an audit logger has been configured. */
   get enabled(): boolean {
-    return typeof this.logger === "function";
+    return typeof this.logger === 'function';
   }
 
   /**

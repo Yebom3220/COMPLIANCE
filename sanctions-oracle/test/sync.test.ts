@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { Keypair } from '@stellar/stellar-sdk';
 import {
   syncSanctionsToDenylist,
   DenylistWriter,
@@ -14,7 +15,13 @@ import { MockSanctionsProvider, MOCK_FLAGGED_ADDRESSES } from '../src/mockProvid
 import { SanctionsProvider } from '../src/SanctionsProvider';
 
 const FLAGGED_ADDRESS = Object.keys(MOCK_FLAGGED_ADDRESSES)[0];
-const CLEAN_ADDRESS = 'GDNOTPRESENTINANYMOCKWATCHLISTAAAAAAAAAAAAAAAAAAAAAAAAAA';
+/** Distinct, well-formed G... keys (sync rejects malformed addresses before checking). */
+function validAddress(i: number): string {
+  const seed = Buffer.alloc(32);
+  seed.writeUInt32BE(i + 1, 0);
+  return Keypair.fromRawEd25519Seed(seed).publicKey();
+}
+const CLEAN_ADDRESS = 'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57';
 const instantSleep = async (): Promise<void> => {};
 
 function makeFakeWriter(): DenylistWriter & { addToDenylist: jest.Mock } {
@@ -252,10 +259,7 @@ describe('syncSanctionsToDenylist', () => {
   it('returns correct statistics for mixed clean and flagged addresses', async () => {
     const provider = new MockSanctionsProvider();
     const writer = makeFakeWriter();
-    const cleanAddresses = [
-      'GCLEAN1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-      'GCLEAN2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-    ];
+    const cleanAddresses = [validAddress(1), validAddress(2)];
     const allAddresses = [FLAGGED_ADDRESS, ...cleanAddresses];
 
     const result = await syncSanctionsToDenylist({
@@ -381,10 +385,7 @@ describe('syncSanctionsToDenylist', () => {
   });
 
   it('issue #60: emits progress logs at specified intervals', async () => {
-    const addresses = Array.from(
-      { length: 350 },
-      (_, i) => `GADDRESS${i}000000000000000000000000000000000`,
-    );
+    const addresses = Array.from({ length: 350 }, (_, i) => validAddress(1000 + i));
     const provider: SanctionsProvider = {
       checkAddress: jest.fn().mockResolvedValue({ flagged: false, source: 'test' }),
     };
@@ -407,10 +408,7 @@ describe('syncSanctionsToDenylist', () => {
   });
 
   it('issue #60: uses default progressInterval of 100 if logger is provided', async () => {
-    const addresses = Array.from(
-      { length: 250 },
-      (_, i) => `GADDRESS${i}000000000000000000000000000000000`,
-    );
+    const addresses = Array.from({ length: 250 }, (_, i) => validAddress(1000 + i));
     const provider: SanctionsProvider = {
       checkAddress: jest.fn().mockResolvedValue({ flagged: false, source: 'test' }),
     };
@@ -430,7 +428,7 @@ describe('syncSanctionsToDenylist', () => {
   });
 
   it('issue #57: processes addresses concurrently with specified concurrency limit', async () => {
-    const addresses = [FLAGGED_ADDRESS, CLEAN_ADDRESS, 'GOTHER0000000000000000000000000000000'];
+    const addresses = [FLAGGED_ADDRESS, CLEAN_ADDRESS, validAddress(3)];
     const checkAddressSpy = jest.fn().mockResolvedValue({ flagged: false, source: 'test' });
     const provider: SanctionsProvider = {
       checkAddress: checkAddressSpy,
@@ -449,10 +447,7 @@ describe('syncSanctionsToDenylist', () => {
   });
 
   it('issue #57: respects concurrency limit to avoid overwhelming provider', async () => {
-    const addresses = Array.from(
-      { length: 10 },
-      (_, i) => `GADDRESS${i}000000000000000000000000000000000`,
-    );
+    const addresses = Array.from({ length: 10 }, (_, i) => validAddress(1000 + i));
     let maxConcurrent = 0;
     let currentConcurrent = 0;
 
@@ -488,7 +483,7 @@ describe('syncSanctionsToDenylist', () => {
     const mockKeypair = {
       publicKey: jest
         .fn()
-        .mockReturnValue('GBUQWP3BOUZX34ULNQG23RQ6F4BVWCIBIT2MYWYTE2VJ5C5TCVDPJJAH'),
+        .mockReturnValue('GD6ROJBYLKQMOW3E7N4M2YBPUHMZD7PL65VRHRMO24BOVSBV5H3BQRSL'),
       sign: jest.fn(),
     };
 
@@ -1017,9 +1012,11 @@ describe('runCli', () => {
       const addresses = [FLAGGED_ADDRESS, CLEAN_ADDRESS, FLAGGED_ADDRESS, CLEAN_ADDRESS];
       fs.writeFileSync(addressesFile, JSON.stringify(addresses));
 
+      const infoSpy = jest.spyOn(console, 'info').mockImplementation(() => undefined);
       await runCli(['--addresses', addressesFile, '--dry-run']);
-
-      const output = consoleLogs.join('\n');
+      // The (non --json) CLI logger writes info-level messages via console.info.
+      const output = infoSpy.mock.calls.map((c) => c.join(' ')).join('\n');
+      infoSpy.mockRestore();
       expect(output).toContain('deduplicating');
       expect(output).toContain('2');
 
@@ -1157,7 +1154,10 @@ describe('issue #1047: sync report JSON schema', () => {
 
   it('validates a reconcile report with cleared addresses', async () => {
     const provider = new MockSanctionsProvider();
-    const writer = makeFakeWriter();
+    const writer = {
+      ...makeFakeWriter(),
+      removeFromDenylist: jest.fn().mockResolvedValue({ hash: 'removehash' }),
+    };
 
     const result = await syncSanctionsToDenylist({
       provider,

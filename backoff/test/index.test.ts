@@ -182,7 +182,7 @@ describe('computeBackoffDelayMs', () => {
       const delay = computeBackoffDelayMs(1, {
         jitterStrategy: 'decorrelated',
         baseMs: 500,
-        previousDelayMs: 1000,
+        prevDelayMs: 1000,
         randomFn: () => 0.5,
       });
       expect(delay).toBe(1750);
@@ -203,7 +203,7 @@ describe('computeBackoffDelayMs', () => {
         jitterStrategy: 'decorrelated',
         baseMs: 500,
         maxMs: 30000,
-        previousDelayMs: 20000,
+        prevDelayMs: 20000,
         randomFn: () => 0.9999,
       });
       expect(delay).toBe(30000);
@@ -213,7 +213,7 @@ describe('computeBackoffDelayMs', () => {
       const delay = computeBackoffDelayMs(3, {
         jitterStrategy: 'decorrelated',
         baseMs: 500,
-        previousDelayMs: 500,
+        prevDelayMs: 500,
         randomFn: () => 0,
       });
       expect(delay).toBe(500);
@@ -223,7 +223,7 @@ describe('computeBackoffDelayMs', () => {
       const opts = {
         jitterStrategy: 'decorrelated' as const,
         baseMs: 500,
-        previousDelayMs: 2000,
+        prevDelayMs: 2000,
         randomFn: () => 0.25,
       };
       // 500 + 0.25 * (6000 - 500) = 1875
@@ -402,9 +402,9 @@ describe('computeBackoffDelayMs property tests', () => {
       fc.property(attemptArb, baseMsArb, maxMsArb, (attempt, baseMs, maxMs) => {
         const expected = Math.min(maxMs, baseMs * 2 ** attempt);
         expect(computeBackoffDelayMs(attempt, { baseMs, maxMs, jitter: false })).toBe(expected);
-        expect(
-          computeBackoffDelayMs(attempt, { baseMs, maxMs, jitterStrategy: 'none' }),
-        ).toBe(expected);
+        expect(computeBackoffDelayMs(attempt, { baseMs, maxMs, jitterStrategy: 'none' })).toBe(
+          expected,
+        );
       }),
       { numRuns: 200 },
     );

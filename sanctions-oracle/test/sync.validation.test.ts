@@ -139,7 +139,10 @@ describe('contract (C...) address screening', () => {
   it('rejects malformed contract addresses', async () => {
     const result = await syncSanctionsToDenylist({
       provider: new MockSanctionsProvider(),
-      addresses: ['CBADEXAMPLE', 'CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCBAD'],
+      addresses: [
+        'CBADEXAMPLE',
+        'CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCBAD',
+      ],
       writer: makeFakeWriter(),
       dryRun: true,
     });

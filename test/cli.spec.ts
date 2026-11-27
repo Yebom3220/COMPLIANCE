@@ -138,7 +138,9 @@ describe('compliance-adapters CLI wrapper (bin/compliance-adapters.js)', () => {
     });
 
     it('supports the horizon-listener tail alias', () => {
-      expect(run(['horizon-listener', 'tail', '--help'])).toContain('compliance-adapters tail [options]');
+      expect(run(['horizon-listener', 'tail', '--help'])).toContain(
+        'compliance-adapters tail [options]',
+      );
       const { stderr, code } = runWithError(['horizon-listener', 'bogus']);
       expect(code).toBe(1);
       expect(stderr).toContain('Unknown horizon-listener subcommand');
@@ -155,7 +157,13 @@ describe('compliance-adapters CLI wrapper (bin/compliance-adapters.js)', () => {
     });
 
     it('rejects an invalid --from ledger', () => {
-      const { stderr, code } = runWithError(['tail', '--contract', 'CABC', '--from', 'not-a-ledger']);
+      const { stderr, code } = runWithError([
+        'tail',
+        '--contract',
+        'CABC',
+        '--from',
+        'not-a-ledger',
+      ]);
       expect(code).toBe(1);
       expect(stderr).toContain('--from must be a non-negative integer ledger');
     });

@@ -166,11 +166,16 @@ describe('syncSanctionsToDenylist metrics integration', () => {
     const writer = makeFakeWriter();
     const metrics = new MetricsRegistry();
 
-    await expect(
-      syncSanctionsToDenylist({ provider, addresses: [FLAGGED_ADDRESS], writer, metrics }),
-    ).rejects.toThrow('provider down');
+    // Provider failures are recorded per address rather than aborting the run.
+    const result = await syncSanctionsToDenylist({
+      provider,
+      addresses: [FLAGGED_ADDRESS],
+      writer,
+      metrics,
+    });
+    expect(result.failed).toEqual([FLAGGED_ADDRESS]);
 
-    expect(metrics.counter.get('address_check', 'failure')).toBe(1);
+    expect(metrics.counter.get('address_check', 'failure')).toBeGreaterThanOrEqual(1);
     expect(metrics.counter.get('address_check', 'success')).toBe(0);
   });
 

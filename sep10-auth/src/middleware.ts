@@ -37,9 +37,7 @@ declare global {
  * }
  * ```
  */
-export type ParseBearerTokenResult =
-  | { ok: true; token: string }
-  | { ok: false; reason: string };
+export type ParseBearerTokenResult = { ok: true; token: string } | { ok: false; reason: string };
 
 /**
  * Extracts the Bearer token from a raw `Authorization` header value.
@@ -224,9 +222,7 @@ function buildWwwAuthenticate(realm: string, error: BearerErrorCode): string {
  */
 export function assertSep10MiddlewareOptions(options: Sep10MiddlewareOptions): string[] {
   if (!StrKey.isValidEd25519PublicKey(options.serverAccountId)) {
-    throw new Error(
-      `sep10-auth: Invalid serverAccountId: ${options.serverAccountId}`,
-    );
+    throw new Error(`sep10-auth: Invalid serverAccountId: ${options.serverAccountId}`);
   }
 
   const homeDomains = Array.isArray(options.homeDomains)
@@ -292,16 +288,10 @@ export async function verifyRequestHeaders(
   });
 
   const rawHeader = headers.authorization ?? headers.Authorization;
-  const parsed = parseBearerToken(
-    (Array.isArray(rawHeader) ? rawHeader[0] : rawHeader) ?? '',
-  );
+  const parsed = parseBearerToken((Array.isArray(rawHeader) ? rawHeader[0] : rawHeader) ?? '');
 
   if (!parsed.ok) {
-    return fail(
-      'invalid_request',
-      parsed.reason,
-      'sep10-auth: missing or malformed bearer token',
-    );
+    return fail('invalid_request', parsed.reason, 'sep10-auth: missing or malformed bearer token');
   }
 
   const token = parsed.token;
@@ -483,13 +473,10 @@ export function createSep10Middleware(options: Sep10MiddlewareOptions): RequestH
           logMessage: 'sep10-auth: missing or malformed bearer token',
         };
       } else {
-        result = verifyRequestHeaders(
-          { authorization: `Bearer ${rawToken.token}` },
-          options,
-        );
+        result = await verifyRequestHeaders({ authorization: `Bearer ${rawToken.token}` }, options);
       }
     } else {
-      result = verifyRequestHeaders({ authorization: req.header('Authorization') }, options);
+      result = await verifyRequestHeaders({ authorization: req.header('Authorization') }, options);
     }
 
     if (result.ok && options.revocationStore) {

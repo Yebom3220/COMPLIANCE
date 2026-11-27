@@ -57,17 +57,13 @@ expectAssignable<ExponentialBackoff>(
     multiplier: 2,
     maxNumberOfRetries: 5,
     randomizationFactor: 0.5,
-  })
+  }),
 );
 expectAssignable<ExponentialBackoff>(new ExponentialBackoff(100));
 expectAssignable<ExponentialBackoff>(new ExponentialBackoff(100, 10000));
 expectAssignable<ExponentialBackoff>(new ExponentialBackoff(100, 10000, 2));
-expectAssignable<ExponentialBackoff>(
-  new ExponentialBackoff(100, 10000, 2, 5)
-);
-expectAssignable<ExponentialBackoff>(
-  new ExponentialBackoff(100, 10000, 2, 5, 0.5)
-);
+expectAssignable<ExponentialBackoff>(new ExponentialBackoff(100, 10000, 2, 5));
+expectAssignable<ExponentialBackoff>(new ExponentialBackoff(100, 10000, 2, 5, 0.5));
 
 // ---------------------------------------------------------------------------
 // FibonacciBackoff
@@ -94,14 +90,12 @@ expectAssignable<FibonacciBackoff>(
     maxDelay: 10000,
     maxNumberOfRetries: 5,
     randomizationFactor: 0.5,
-  })
+  }),
 );
 expectAssignable<FibonacciBackoff>(new FibonacciBackoff(100));
 expectAssignable<FibonacciBackoff>(new FibonacciBackoff(100, 10000));
 expectAssignable<FibonacciBackoff>(new FibonacciBackoff(100, 10000, 5));
-expectAssignable<FibonacciBackoff>(
-  new FibonacciBackoff(100, 10000, 5, 0.5)
-);
+expectAssignable<FibonacciBackoff>(new FibonacciBackoff(100, 10000, 5, 0.5));
 
 // ---------------------------------------------------------------------------
 // LinearBackoff
@@ -128,7 +122,7 @@ expectAssignable<LinearBackoff>(
     maxDelay: 10000,
     maxNumberOfRetries: 5,
     randomizationFactor: 0.5,
-  })
+  }),
 );
 expectAssignable<LinearBackoff>(new LinearBackoff(100));
 expectAssignable<LinearBackoff>(new LinearBackoff(100, 10000));
@@ -160,14 +154,12 @@ expectAssignable<PolynomialBackoff>(
     maxDelay: 10000,
     maxNumberOfRetries: 5,
     randomizationFactor: 0.5,
-  })
+  }),
 );
 expectAssignable<PolynomialBackoff>(new PolynomialBackoff(100));
 expectAssignable<PolynomialBackoff>(new PolynomialBackoff(100, 10000));
 expectAssignable<PolynomialBackoff>(new PolynomialBackoff(100, 10000, 5));
-expectAssignable<PolynomialBackoff>(
-  new PolynomialBackoff(100, 10000, 5, 0.5)
-);
+expectAssignable<PolynomialBackoff>(new PolynomialBackoff(100, 10000, 5, 0.5));
 
 // ---------------------------------------------------------------------------
 // ConstantBackoff
@@ -194,7 +186,7 @@ expectAssignable<ConstantBackoff>(
     maxDelay: 10000,
     maxNumberOfRetries: 5,
     randomizationFactor: 0.5,
-  })
+  }),
 );
 expectAssignable<ConstantBackoff>(new ConstantBackoff(100));
 expectAssignable<ConstantBackoff>(new ConstantBackoff(100, 10000));
@@ -208,20 +200,14 @@ expectAssignable<ConstantBackoff>(new ConstantBackoff(100, 10000, 5, 0.5));
 declare const exponentialGenerator: ExponentialBackoffGenerator;
 expectType<ExponentialBackoff>(exponentialGenerator.next());
 expectType<ExponentialBackoff>(exponentialGenerator.reset());
-expectAssignable<ExponentialBackoffGenerator>(
-  new ExponentialBackoffGenerator()
-);
-expectAssignable<ExponentialBackoffGenerator>(
-  new ExponentialBackoffGenerator({})
-);
+expectAssignable<ExponentialBackoffGenerator>(new ExponentialBackoffGenerator());
+expectAssignable<ExponentialBackoffGenerator>(new ExponentialBackoffGenerator({}));
 
 declare const fibonacciGenerator: FibonacciBackoffGenerator;
 expectType<FibonacciBackoff>(fibonacciGenerator.next());
 expectType<FibonacciBackoff>(fibonacciGenerator.reset());
 expectAssignable<FibonacciBackoffGenerator>(new FibonacciBackoffGenerator());
-expectAssignable<FibonacciBackoffGenerator>(
-  new FibonacciBackoffGenerator({})
-);
+expectAssignable<FibonacciBackoffGenerator>(new FibonacciBackoffGenerator({}));
 
 declare const linearGenerator: LinearBackoffGenerator;
 expectType<LinearBackoff>(linearGenerator.next());
@@ -233,9 +219,7 @@ declare const polynomialGenerator: PolynomialBackoffGenerator;
 expectType<PolynomialBackoff>(polynomialGenerator.next());
 expectType<PolynomialBackoff>(polynomialGenerator.reset());
 expectAssignable<PolynomialBackoffGenerator>(new PolynomialBackoffGenerator());
-expectAssignable<PolynomialBackoffGenerator>(
-  new PolynomialBackoffGenerator({})
-);
+expectAssignable<PolynomialBackoffGenerator>(new PolynomialBackoffGenerator({}));
 
 declare const constantGenerator: ConstantBackoffGenerator;
 expectType<ConstantBackoff>(constantGenerator.next());

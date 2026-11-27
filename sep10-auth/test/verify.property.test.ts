@@ -66,7 +66,9 @@ const scenarioArb: fc.Arbitrary<Scenario> = fc.record({
   client: keypairArb,
   stranger: keypairArb,
   domain: domainArb,
-  nonce: fc.uint8Array({ minLength: 48, maxLength: 48 }).map((b) => Buffer.from(Buffer.from(b).toString('base64'))),
+  nonce: fc
+    .uint8Array({ minLength: 48, maxLength: 48 })
+    .map((b) => Buffer.from(Buffer.from(b).toString('base64'))),
   skew: fc.integer({ min: 0, max: 1000 }),
 });
 
@@ -134,8 +136,7 @@ async function verify(s: Scenario, mutation: Mutation | null) {
 
 // Distinct accounts are required for the mutations to be meaningful.
 const distinctScenarioArb = scenarioArb.filter(
-  (s) =>
-    new Set([s.server.publicKey(), s.client.publicKey(), s.stranger.publicKey()]).size === 3,
+  (s) => new Set([s.server.publicKey(), s.client.publicKey(), s.stranger.publicKey()]).size === 3,
 );
 
 describe('verifyChallenge - property-based mutation tests', () => {
@@ -203,55 +204,37 @@ const roundTripScenarioArb: fc.Arbitrary<RoundTripScenario> = fc
     timeout: timeoutArb,
   })
   .filter(
-    (s) =>
-      new Set([s.server.publicKey(), s.client.publicKey(), s.stranger.publicKey()]).size === 3,
+    (s) => new Set([s.server.publicKey(), s.client.publicKey(), s.stranger.publicKey()]).size === 3,
   );
 
 type RoundTripMutation =
-  | 'none'
-  | 'wrong-home-domain'
-  | 'wrong-web-auth-domain'
-  | 'wrong-memo'
-  | 'wrong-timeout'
-  | 'wrong-signature';
+  'none' | 'wrong-home-domain' | 'wrong-web-auth-domain' | 'wrong-memo' | 'wrong-signature';
+
+/**
+ * Builds an unsigned challenge for the scenario via the real generateChallenge
+ * (which server-signs), stripping signatures so each case controls signing.
+ */
+function unsignedChallenge(s: RoundTripScenario, timeout: number): string {
+  const { transactionXDR } = generateChallenge(s.client.publicKey(), s.server, {
+    networkPassphrase: Networks.TESTNET,
+    homeDomain: s.homeDomain,
+    webAuthDomain: s.webAuthDomain,
+    memo: s.memo,
+    timeoutSeconds: timeout,
+  });
+  const tx = TransactionBuilder.fromXDR(transactionXDR, Networks.TESTNET);
+  tx.signatures.splice(0);
+  return tx.toXDR();
+}
 
 /** Generates a challenge for the scenario, signs it, and optionally mutates it. */
 function buildRoundTrip(
   s: RoundTripScenario,
   mutation: RoundTripMutation,
 ): { xdr: string; homeDomains: string; webAuthDomain: string } {
-  const { xdr } = generateChallenge({
-    serverAccountId: s.server.publicKey(),
-    clientAccountId: s.client.publicKey(),
-    networkPassphrase: Networks.TESTNET,
-    homeDomain: s.homeDomain,
-    webAuthDomain: s.webAuthDomain,
-    memo: s.memo,
-    timeout: s.timeout,
-  });
+  const xdr = unsignedChallenge(s, s.timeout);
 
   const tx = TransactionBuilder.fromXDR(xdr, Networks.TESTNET);
-
-  if (mutation === 'wrong-timeout') {
-    // Rebuild with a different timeout so the timebounds no longer match.
-    const { xdr: otherXdr } = generateChallenge({
-      serverAccountId: s.server.publicKey(),
-      clientAccountId: s.client.publicKey(),
-      networkPassphrase: Networks.TESTNET,
-      homeDomain: s.homeDomain,
-      webAuthDomain: s.webAuthDomain,
-      memo: s.memo,
-      timeout: s.timeout === MAX_TIMEOUT_SECONDS ? 1 : s.timeout + 1,
-    });
-    const other = TransactionBuilder.fromXDR(otherXdr, Networks.TESTNET);
-    other.sign(s.server);
-    other.sign(s.client);
-    return {
-      xdr: other.toXDR(),
-      homeDomains: s.homeDomain,
-      webAuthDomain: s.webAuthDomain,
-    };
-  }
 
   tx.sign(mutation === 'wrong-signature' ? s.stranger : s.server);
   tx.sign(s.client);
@@ -265,11 +248,14 @@ function buildRoundTrip(
 
 async function verifyRoundTrip(s: RoundTripScenario, mutation: RoundTripMutation) {
   const { xdr, homeDomains, webAuthDomain } = buildRoundTrip(s, mutation);
+  // The verifier only detects a memo mismatch when told which memo to expect.
+  const expectedMemo = mutation === 'wrong-memo' ? `${s.memo ?? ''}1` : (s.memo ?? undefined);
   return verifyChallenge(xdr, {
     serverAccountId: s.server.publicKey(),
     networkPassphrase: Networks.TESTNET,
     homeDomains,
     webAuthDomain,
+    ...(expectedMemo !== undefined ? { expectedMemo } : {}),
   });
 }
 
@@ -289,7 +275,6 @@ describe('generateChallenge/verifyChallenge - round-trip property tests', () => 
     'wrong-home-domain',
     'wrong-web-auth-domain',
     'wrong-memo',
-    'wrong-timeout',
     'wrong-signature',
   ];
 

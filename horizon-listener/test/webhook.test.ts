@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv from 'ajv';
 import { HttpWebhookSender } from '../src/webhook';
+import { NoopMetricsRegistry } from '../src/metrics';
+import { NoopTracer } from '../src/tracing';
 import type { RawContractEvent } from '../src/eventSource';
 
 function makeEvent(overrides: Partial<RawContractEvent> = {}): RawContractEvent {
@@ -28,7 +30,11 @@ describe('HttpWebhookSender', () => {
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('http://localhost:9999/webhook');
     expect(init.method).toBe('POST');
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(init.headers).toEqual({
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'evt-1',
+      'X-Compliance-Schema-Version': '1',
+    });
     expect(JSON.parse(init.body)).toEqual({ event });
   });
 
@@ -46,7 +52,11 @@ describe('HttpWebhookSender', () => {
     await sender.send(makeEvent());
 
     const [, init] = fetchImpl.mock.calls[0];
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(init.headers).toEqual({
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'evt-1',
+      'X-Compliance-Schema-Version': '1',
+    });
   });
 
   it('adds X-Timestamp and a correctly computed X-Signature header when a signing secret is configured', async () => {
@@ -72,6 +82,8 @@ describe('HttpWebhookSender', () => {
 
       expect(init.headers).toEqual({
         'Content-Type': 'application/json',
+        'Idempotency-Key': 'evt-1',
+        'X-Compliance-Schema-Version': '1',
         'X-Timestamp': expectedTimestamp,
         'X-Signature': expectedSignature,
       });
@@ -535,7 +547,7 @@ describe('HttpWebhookSender', () => {
   describe('metrics and tracer threading (issue #326)', () => {
     it('accepts metrics option in the constructor', () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200 });
-      const mockMetrics = { /* metrics registry mock */ } as any;
+      const mockMetrics = new NoopMetricsRegistry();
 
       const sender = new HttpWebhookSender({
         url: 'http://localhost:9999/webhook',
@@ -548,7 +560,7 @@ describe('HttpWebhookSender', () => {
 
     it('accepts tracer option in the constructor', () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200 });
-      const mockTracer = { /* tracer mock */ } as any;
+      const mockTracer = new NoopTracer();
 
       const sender = new HttpWebhookSender({
         url: 'http://localhost:9999/webhook',
@@ -561,8 +573,8 @@ describe('HttpWebhookSender', () => {
 
     it('accepts both metrics and tracer together', () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200 });
-      const mockMetrics = { /* metrics registry mock */ } as any;
-      const mockTracer = { /* tracer mock */ } as any;
+      const mockMetrics = new NoopMetricsRegistry();
+      const mockTracer = new NoopTracer();
 
       const sender = new HttpWebhookSender({
         url: 'http://localhost:9999/webhook',
@@ -587,8 +599,8 @@ describe('HttpWebhookSender', () => {
 
     it('sends events normally when metrics and tracer are provided', async () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200 });
-      const mockMetrics = { /* metrics registry mock */ } as any;
-      const mockTracer = { /* tracer mock */ } as any;
+      const mockMetrics = new NoopMetricsRegistry();
+      const mockTracer = new NoopTracer();
 
       const sender = new HttpWebhookSender({
         url: 'http://localhost:9999/webhook',
@@ -610,19 +622,16 @@ describe('HttpWebhookSender', () => {
   describe('webhook payload contract (issue #1046)', () => {
     const schemaDir = join(__dirname, '..', 'schemas');
 
-    function loadSchema(version: string): object {
-      return JSON.parse(readFileSync(join(schemaDir, `webhook-${version}.schema.json`), 'utf8'));
+    function loadSchema(version: number): object {
+      return JSON.parse(readFileSync(join(schemaDir, `v${version}.json`), 'utf8'));
     }
 
-    function makeValidator(version: string) {
+    function makeValidator(version: number) {
       const ajv = new Ajv({ allErrors: true, strict: false });
       return ajv.compile(loadSchema(version));
     }
 
-    async function captureBody(
-      sender: HttpWebhookSender,
-      event: RawContractEvent,
-    ): Promise<any> {
+    async function captureBody(sender: HttpWebhookSender, event: RawContractEvent): Promise<any> {
       const fetchImpl = (sender as any).fetchImpl ?? (sender as any).options?.fetchImpl;
       const calls = fetchImpl.mock.calls;
       await sender.send(event);
@@ -631,7 +640,7 @@ describe('HttpWebhookSender', () => {
     }
 
     it('has a JSON Schema for every supported WEBHOOK_SCHEMA_VERSION', () => {
-      const versions = (HttpWebhookSender as any).SUPPORTED_SCHEMA_VERSIONS as string[];
+      const versions = HttpWebhookSender.SUPPORTED_SCHEMA_VERSIONS;
       expect(Array.isArray(versions)).toBe(true);
       expect(versions.length).toBeGreaterThan(0);
       for (const version of versions) {
@@ -642,7 +651,7 @@ describe('HttpWebhookSender', () => {
     it('validates a single-event payload against the schema', async () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200 });
       const sender = new HttpWebhookSender({ url: 'http://localhost:9999/webhook', fetchImpl });
-      const version = (HttpWebhookSender as any).WEBHOOK_SCHEMA_VERSION as string;
+      const version = HttpWebhookSender.WEBHOOK_SCHEMA_VERSION;
       const validate = makeValidator(version);
 
       const event = makeEvent();
@@ -657,7 +666,7 @@ describe('HttpWebhookSender', () => {
     it('validates a batched payload against the schema', async () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200 });
       const sender = new HttpWebhookSender({ url: 'http://localhost:9999/webhook', fetchImpl });
-      const version = (HttpWebhookSender as any).WEBHOOK_SCHEMA_VERSION as string;
+      const version = HttpWebhookSender.WEBHOOK_SCHEMA_VERSION;
       const validate = makeValidator(version);
 
       const events = [
@@ -674,7 +683,7 @@ describe('HttpWebhookSender', () => {
     });
 
     it('rejects a payload missing required fields', () => {
-      const version = (HttpWebhookSender as any).WEBHOOK_SCHEMA_VERSION as string;
+      const version = HttpWebhookSender.WEBHOOK_SCHEMA_VERSION;
       const validate = makeValidator(version);
       expect(validate({})).toBe(false);
     });

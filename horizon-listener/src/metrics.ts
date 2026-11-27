@@ -30,9 +30,11 @@ import {
   type PhaseMetricsRegistryOptions,
 } from '@compliance-adapters/metrics';
 
-export { DEFAULT_HISTOGRAM_BUCKETS, metricsHandler, OtlpMetricsExporter } from '@compliance-adapters/metrics';
-export type { Counter, Histogram, Outcome };
-export { DEFAULT_HISTOGRAM_BUCKETS };
+export {
+  DEFAULT_HISTOGRAM_BUCKETS,
+  metricsHandler,
+  OtlpMetricsExporter,
+} from '@compliance-adapters/metrics';
 export type { Counter, Gauge, Histogram, Outcome };
 
 export type Phase = 'rpc_poll' | 'event_relay' | 'webhook' | 'rpc_failover';

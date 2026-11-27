@@ -14,6 +14,8 @@ const FLAGGED_ADDRESS = 'GD7PQQDZ75ZIY3O3CZKO4P6NBRBDBYEM6PKROQUVKMXI6J2SAB4FWYA
 const CLEAN_ADDRESS = 'GDNOTPRESENTINANYMOCKWATCHLISTAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const BASE_URL = 'https://api.example-watchlist.com';
 const API_KEY = 'test-api-key-abc123';
+/** Key RestSanctionsProvider uses for FLAGGED_ADDRESS (namespaced by base URL). */
+const CACHE_KEY = `rest:${BASE_URL}:${FLAGGED_ADDRESS}`;
 
 /** Creates a minimal mock Response that satisfies the Fetch Response interface. */
 function makeResponse(body: object, status = 200): Response {
@@ -27,7 +29,12 @@ function makeResponse(body: object, status = 200): Response {
 /** Builds a provider with an injected fetch mock. */
 function makeProvider(
   fetchImpl: jest.MockedFunction<typeof fetch>,
-  overrides: { timeoutMs?: number; cache?: ProviderCache } = {},
+  overrides: {
+    timeoutMs?: number;
+    cache?: ProviderCache;
+    cacheTtlMs?: number;
+    cacheEnabled?: boolean;
+  } = {},
 ) {
   return new RestSanctionsProvider({
     apiBaseUrl: BASE_URL,
@@ -57,9 +64,7 @@ function makeResponseWithHeaders(
   status = 200,
   headers: Record<string, string> = {},
 ): Response {
-  const lower = new Map(
-    Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
-  );
+  const lower = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   return {
     ok: status >= 200 && status < 300,
     status,
@@ -77,9 +82,9 @@ function makeResponseWithHeaders(
 describe('RestSanctionsProvider', () => {
   describe('checkAddress — success paths', () => {
     it('returns flagged:true and joins the lists array when the API flags an address', async () => {
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponse({ is_flagged: true, lists: ['OFAC-SDN', 'EU-SANCTIONS'] }),
-      );
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValue(makeResponse({ is_flagged: true, lists: ['OFAC-SDN', 'EU-SANCTIONS'] }));
       const provider = makeProvider(fetchImpl);
 
       const result = await provider.checkAddress(FLAGGED_ADDRESS);
@@ -89,9 +94,7 @@ describe('RestSanctionsProvider', () => {
     });
 
     it('returns flagged:false when the API does not flag an address', async () => {
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponse({ is_flagged: false, lists: [] }),
-      );
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponse({ is_flagged: false, lists: [] }));
       const provider = makeProvider(fetchImpl);
 
       const result = await provider.checkAddress(CLEAN_ADDRESS);
@@ -100,9 +103,7 @@ describe('RestSanctionsProvider', () => {
     });
 
     it('falls back to "external-watchlist-api" as source when the lists array is empty', async () => {
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponse({ is_flagged: true, lists: [] }),
-      );
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponse({ is_flagged: true, lists: [] }));
       const provider = makeProvider(fetchImpl);
 
       const result = await provider.checkAddress(FLAGGED_ADDRESS);
@@ -111,9 +112,7 @@ describe('RestSanctionsProvider', () => {
     });
 
     it('URL-encodes the address in the query string', async () => {
-      const fetchImpl = jest
-        .fn()
-        .mockResolvedValue(makeResponse({ is_flagged: false, lists: [] }));
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponse({ is_flagged: false, lists: [] }));
       const provider = makeProvider(fetchImpl);
       const addressWithSpecialChars = 'G+ADDR=WITH&SPECIAL';
 
@@ -124,9 +123,7 @@ describe('RestSanctionsProvider', () => {
     });
 
     it('sends the API key as a Bearer token in the Authorization header', async () => {
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponse({ is_flagged: false, lists: [] }),
-      );
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponse({ is_flagged: false, lists: [] }));
       const provider = makeProvider(fetchImpl);
 
       await provider.checkAddress(CLEAN_ADDRESS);
@@ -138,9 +135,7 @@ describe('RestSanctionsProvider', () => {
     });
 
     it('strips a trailing slash from apiBaseUrl before constructing the URL', async () => {
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponse({ is_flagged: false, lists: [] }),
-      );
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponse({ is_flagged: false, lists: [] }));
       const provider = new RestSanctionsProvider({
         apiBaseUrl: `${BASE_URL}/`, // trailing slash
         apiKey: API_KEY,
@@ -191,9 +186,7 @@ describe('RestSanctionsProvider', () => {
     });
 
     it('passes an AbortSignal to fetch so the timeout can actually fire', async () => {
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponse({ is_flagged: false, lists: [] }),
-      );
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponse({ is_flagged: false, lists: [] }));
       const provider = makeProvider(fetchImpl);
 
       await provider.checkAddress(CLEAN_ADDRESS);
@@ -206,16 +199,16 @@ describe('RestSanctionsProvider', () => {
   describe('checkAddress — conditional requests and caching', () => {
     it('sends If-None-Match when a cached entry with an ETag exists within TTL', async () => {
       const cache = makeCache({
-        [FLAGGED_ADDRESS]: {
+        [CACHE_KEY]: {
           etag: '"abc123"',
           lastModified: undefined,
           body: { is_flagged: true, lists: ['OFAC-SDN'] },
-          fetchedAt: Date.now(),
+          storedAt: Date.now(),
         },
       });
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponseWithHeaders({ is_flagged: true, lists: ['OFAC-SDN'] }),
-      );
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValue(makeResponseWithHeaders({ is_flagged: true, lists: ['OFAC-SDN'] }));
       const provider = makeProvider(fetchImpl, { cache });
 
       await provider.checkAddress(FLAGGED_ADDRESS);
@@ -229,16 +222,16 @@ describe('RestSanctionsProvider', () => {
     it('sends If-Modified-Since when a cached entry with Last-Modified exists within TTL', async () => {
       const lastModified = 'Wed, 21 Oct 2026 07:28:00 GMT';
       const cache = makeCache({
-        [FLAGGED_ADDRESS]: {
+        [CACHE_KEY]: {
           etag: undefined,
           lastModified,
           body: { is_flagged: true, lists: ['OFAC-SDN'] },
-          fetchedAt: Date.now(),
+          storedAt: Date.now(),
         },
       });
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponseWithHeaders({ is_flagged: true, lists: ['OFAC-SDN'] }),
-      );
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValue(makeResponseWithHeaders({ is_flagged: true, lists: ['OFAC-SDN'] }));
       const provider = makeProvider(fetchImpl, { cache });
 
       await provider.checkAddress(FLAGGED_ADDRESS);
@@ -251,16 +244,16 @@ describe('RestSanctionsProvider', () => {
 
     it('does not send conditional headers when the cached entry is older than the TTL', async () => {
       const cache = makeCache({
-        [FLAGGED_ADDRESS]: {
+        [CACHE_KEY]: {
           etag: '"stale"',
           lastModified: 'Wed, 21 Oct 2026 07:28:00 GMT',
           body: { is_flagged: true, lists: ['OFAC-SDN'] },
-          fetchedAt: Date.now() - 60 * 60 * 1000, // 1 hour ago
+          storedAt: Date.now() - 60 * 60 * 1000, // 1 hour ago
         },
       });
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponseWithHeaders({ is_flagged: false, lists: [] }),
-      );
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValue(makeResponseWithHeaders({ is_flagged: false, lists: [] }));
       const provider = makeProvider(fetchImpl, { cache, cacheTtlMs: 60_000 });
 
       await provider.checkAddress(FLAGGED_ADDRESS);
@@ -273,16 +266,14 @@ describe('RestSanctionsProvider', () => {
 
     it('reuses cached data when the server responds with 304 Not Modified', async () => {
       const cache = makeCache({
-        [FLAGGED_ADDRESS]: {
+        [CACHE_KEY]: {
           etag: '"abc123"',
           lastModified: undefined,
           body: { is_flagged: true, lists: ['OFAC-SDN', 'EU-SANCTIONS'] },
-          fetchedAt: Date.now(),
+          storedAt: Date.now(),
         },
       });
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponseWithHeaders({}, 304),
-      );
+      const fetchImpl = jest.fn().mockResolvedValue(makeResponseWithHeaders({}, 304));
       const provider = makeProvider(fetchImpl, { cache });
 
       const result = await provider.checkAddress(FLAGGED_ADDRESS);
@@ -293,25 +284,26 @@ describe('RestSanctionsProvider', () => {
 
     it('updates the cache entry with new ETag and body on a 200 response', async () => {
       const cache = makeCache({
-        [FLAGGED_ADDRESS]: {
+        [CACHE_KEY]: {
           etag: '"old"',
           lastModified: undefined,
           body: { is_flagged: false, lists: [] },
-          fetchedAt: Date.now(),
+          storedAt: Date.now(),
         },
       });
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponseWithHeaders(
-          { is_flagged: true, lists: ['OFAC-SDN'] },
-          200,
-          { ETag: '"new-etag"', 'Last-Modified': 'Wed, 21 Oct 2026 07:28:00 GMT' },
-        ),
-      );
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValue(
+          makeResponseWithHeaders({ is_flagged: true, lists: ['OFAC-SDN'] }, 200, {
+            ETag: '"new-etag"',
+            'Last-Modified': 'Wed, 21 Oct 2026 07:28:00 GMT',
+          }),
+        );
       const provider = makeProvider(fetchImpl, { cache });
 
       await provider.checkAddress(FLAGGED_ADDRESS);
 
-      const entry = cache.store.get(FLAGGED_ADDRESS);
+      const entry = cache.store.get(CACHE_KEY);
       expect(entry?.etag).toBe('"new-etag"');
       expect(entry?.lastModified).toBe('Wed, 21 Oct 2026 07:28:00 GMT');
       expect(entry?.body).toEqual({ is_flagged: true, lists: ['OFAC-SDN'] });
@@ -319,16 +311,16 @@ describe('RestSanctionsProvider', () => {
 
     it('bypasses the cache entirely when cache is disabled', async () => {
       const cache = makeCache({
-        [FLAGGED_ADDRESS]: {
+        [CACHE_KEY]: {
           etag: '"abc123"',
           lastModified: undefined,
           body: { is_flagged: true, lists: ['OFAC-SDN'] },
-          fetchedAt: Date.now(),
+          storedAt: Date.now(),
         },
       });
-      const fetchImpl = jest.fn().mockResolvedValue(
-        makeResponseWithHeaders({ is_flagged: false, lists: [] }),
-      );
+      const fetchImpl = jest
+        .fn()
+        .mockResolvedValue(makeResponseWithHeaders({ is_flagged: false, lists: [] }));
       const provider = makeProvider(fetchImpl, { cache, cacheEnabled: false });
 
       await provider.checkAddress(FLAGGED_ADDRESS);

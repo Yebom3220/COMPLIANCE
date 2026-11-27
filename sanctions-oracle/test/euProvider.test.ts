@@ -6,11 +6,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  EuSanctionsProvider,
-  parseEuSanctionsXml,
-  EU_SANCTIONS_SOURCE,
-} from '../src/euProvider';
+import { EuSanctionsProvider, parseEuSanctionsXml, EU_SANCTIONS_SOURCE } from '../src/euProvider';
 
 const FLAGGED = 'GCSNJ6SE42RKXVFLWHFWRZKAWOVSTVVTZ2HBM2JV45NY3GGMB6PJBMXX';
 const OTHER = 'GCSZ2L4YY3JHAT5ADE2DWP75QOWMKPHCWDO6FG7B6SSZOYNFXXMQHL66';

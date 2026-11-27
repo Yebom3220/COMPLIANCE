@@ -55,7 +55,8 @@ handler(rest).catch((err) => {
 // ---------------------------------------------------------------------------
 
 function printUsage() {
-  console.log(`
+  console.log(
+    `
 compliance-adapters <command> [options]
 
 Commands:
@@ -69,7 +70,8 @@ Options:
   --help, -h       Show this help message
 
 Run \`compliance-adapters <command> --help\` for command-specific flags.
-`.trim());
+`.trim(),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -84,14 +86,14 @@ Run \`compliance-adapters <command> --help\` for command-specific flags.
  *   --rpc-url <url>             Soroban RPC endpoint
  *   --network-passphrase <str>  Stellar network passphrase
  *   --secret-key <key>          Source account secret key for signing transactions
- *   --cache-dir <path>          Directory for the persistent provider cache
  *   --cache-ttl-ms <n>          Provider cache TTL in milliseconds
  *   --no-cache                  Bypass the provider cache (always re-fetch)
  *   --help                      Show this help message
  */
 async function runSyncSanctions(argv) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(`
+    console.log(
+      `
 compliance-adapters sync-sanctions [options]
 
 Push flagged addresses into a deployed denylist-gate contract via Soroban RPC.
@@ -103,12 +105,12 @@ Options:
   --rpc-url <url>             Soroban RPC endpoint (required unless --dry-run)
   --network-passphrase <str>  Stellar network passphrase (default: testnet)
   --secret-key <key>          Source account secret key (required unless --dry-run)
-  --cache-dir <path>          Directory for the persistent provider cache
                               (default: alongside the checkpoint store)
-  --cache-ttl-ms <n>          Provider cache TTL in milliseconds (default: provider default)
-  --no-cache                  Bypass the provider cache and always re-fetch provider lists
+  --cache-ttl-ms <n>          Provider result cache TTL in milliseconds (default: 3600000)
+  --no-cache                  Bypass the provider result cache
   --help                      Show this help message
-`.trim());
+`.trim(),
+    );
     return;
   }
 
@@ -121,8 +123,12 @@ Options:
     return;
   }
 
-  const { MockSanctionsProvider, syncSanctionsToDenylist, createRpcDenylistWriter } =
-    require('../sanctions-oracle/dist/index.js');
+  const {
+    MockSanctionsProvider,
+    ProviderResultCache,
+    syncSanctionsToDenylist,
+    createRpcDenylistWriter,
+  } = require('../sanctions-oracle/dist/index.js');
   const { Keypair, Networks } = require('@stellar/stellar-sdk');
 
   const addresses = JSON.parse(fs.readFileSync(args['addresses'], 'utf8'));
@@ -130,23 +136,18 @@ Options:
   const dryRun = 'dry-run' in args;
   const networkPassphrase = args['network-passphrase'] ?? Networks.TESTNET;
 
-  // Cache options (#1062): --no-cache bypasses the persistent provider cache,
-  // --cache-ttl-ms overrides the TTL, --cache-dir overrides the storage location.
+  // Cache options (#1062): --no-cache bypasses the per-run provider result
+  // cache, --cache-ttl-ms overrides its TTL (default one hour).
   const noCache = 'no-cache' in args;
   const cacheTtlMs =
     args['cache-ttl-ms'] !== undefined ? parseInt(args['cache-ttl-ms'], 10) : undefined;
-  if (cacheTtlMs !== undefined && (!Number.isInteger(cacheTtlMs) || cacheTtlMs < 0)) {
-    console.error('Invalid flag: --cache-ttl-ms must be a non-negative integer');
+  if (cacheTtlMs !== undefined && (!Number.isInteger(cacheTtlMs) || cacheTtlMs <= 0)) {
+    console.error('Invalid flag: --cache-ttl-ms must be a positive integer');
     process.exitCode = 1;
     return;
   }
-  const cacheDir = typeof args['cache-dir'] === 'string' ? args['cache-dir'] : undefined;
 
-  const cacheOptions = {
-    cache: !noCache,
-    ...(cacheTtlMs !== undefined ? { cacheTtlMs } : {}),
-    ...(cacheDir !== undefined ? { cacheDir } : {}),
-  };
+  const cacheOptions = noCache ? {} : { cache: new ProviderResultCache(cacheTtlMs ?? 3600000) };
 
   if (dryRun) {
     const result = await syncSanctionsToDenylist({
@@ -209,7 +210,8 @@ Options:
  */
 async function runListen(argv) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(`
+    console.log(
+      `
 compliance-adapters listen [options]
 
 Poll Soroban RPC for contract events and forward each one to a webhook URL.
@@ -243,13 +245,17 @@ Examples:
     --contract-id <denylist-id> \\
     --contract-id <allowlist-id> \\
     --webhook-url https://my-service.example.com/stellar-events
-`.trim());
+`.trim(),
+    );
     return;
   }
 
   const { Networks } = require('@stellar/stellar-sdk');
-  const { HorizonListener, RpcEventSource, HttpWebhookSender } =
-    require('../horizon-listener/dist/index.js');
+  const {
+    HorizonListener,
+    RpcEventSource,
+    HttpWebhookSender,
+  } = require('../horizon-listener/dist/index.js');
 
   // --contract-id is multi-value; collect all occurrences
   const contractIds = collectRepeatedFlag(argv, '--contract-id');
@@ -313,7 +319,9 @@ Examples:
   console.info('[listen] Starting Horizon event listener...');
   console.info(`[listen]   contracts:      ${contractIds.join(', ')}`);
   console.info(`[listen]   rpc-url:        ${rpcUrl}`);
-  console.info(`[listen]   webhook-url:    ${dryRun ? '(dry-run: events printed only)' : webhookUrl}`);
+  console.info(
+    `[listen]   webhook-url:    ${dryRun ? '(dry-run: events printed only)' : webhookUrl}`,
+  );
   console.info(`[listen]   poll-interval:  ${pollIntervalMs}ms`);
   console.info(`[listen]   max-retries:    ${maxRetries}`);
   if (startLedger !== undefined) {
@@ -343,7 +351,8 @@ Examples:
  */
 async function runTail(argv) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(`
+    console.log(
+      `
 compliance-adapters tail [options]
 
 Follow decoded contract events from Soroban RPC, printing one decoded JSON
@@ -362,7 +371,8 @@ Example:
   compliance-adapters tail \\
     --contract CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABH4M \\
     --from 1000000 --rpc-url https://soroban-testnet.stellar.org
-`.trim());
+`.trim(),
+    );
     return;
   }
 
@@ -448,11 +458,13 @@ async function runHorizonListenerAlias(argv) {
     return runTail(rest);
   }
   console.error(`Unknown horizon-listener subcommand: "${subcommand}" (expected "tail")`);
-  console.log(`
+  console.log(
+    `
 compliance-adapters horizon-listener tail [options]
 
 Tail decoded events for a contract. Run \`compliance-adapters tail --help\` for flags.
-`.trim());
+`.trim(),
+  );
   process.exitCode = 1;
 }
 
@@ -467,7 +479,8 @@ Tail decoded events for a contract. Run \`compliance-adapters tail --help\` for 
 async function runDlq(argv) {
   const [subcommand, ...subRest] = argv;
   if (subcommand !== 'replay' || subRest.includes('--help') || subRest.includes('-h')) {
-    console.log(`
+    console.log(
+      `
 compliance-adapters dlq replay [options]
 
 Replay events from the dead-letter queue via the webhook.
@@ -478,7 +491,8 @@ Options:
   --dry-run         Count what would be replayed without sending or removing entries
   --limit <n>       Maximum entries to attempt, oldest first (default: all)
   --help            Show this help message
-`.trim());
+`.trim(),
+    );
     if (subcommand !== 'replay') {
       console.error('\nUnknown dlq subcommand: expected "replay"');
       process.exitCode = 1;
@@ -520,10 +534,16 @@ Options:
       constructor(p) {
         this.filePath = p;
         this.entries = fs.existsSync(p)
-          ? fs.readFileSync(p, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+          ? fs
+              .readFileSync(p, 'utf8')
+              .split('\n')
+              .filter((l) => l.trim())
+              .map((l) => JSON.parse(l))
           : [];
       }
-      getAll() { return [...this.entries]; }
+      getAll() {
+        return [...this.entries];
+      }
       async remove(id) {
         const i = this.entries.findIndex((e) => e.event.id === id);
         if (i === -1) return false;
@@ -534,10 +554,16 @@ Options:
     };
     replayDeadLetterQueue = async ({ queue, send, dryRun: dr, limit: lim }) => {
       const entries = queue.getAll().slice(0, lim ?? Number.MAX_SAFE_INTEGER);
-      let delivered = 0, failed = 0;
+      let delivered = 0,
+        failed = 0;
       for (const entry of entries) {
-        try { await send(entry.event); delivered++; if (!dr) await queue.remove(entry.event.id); }
-        catch { failed++; }
+        try {
+          await send(entry.event);
+          delivered++;
+          if (!dr) await queue.remove(entry.event.id);
+        } catch {
+          failed++;
+        }
       }
       return { delivered, failed, attempted: entries.length };
     };
@@ -553,7 +579,12 @@ Options:
     if (!res.ok) throw new Error(`webhook POST failed with status ${res.status}`);
   };
 
-  const result = await replayDeadLetterQueue({ queue, send: dryRun ? async () => {} : send, dryRun, limit });
+  const result = await replayDeadLetterQueue({
+    queue,
+    send: dryRun ? async () => {} : send,
+    dryRun,
+    limit,
+  });
   console.log(JSON.stringify({ dlq: dlqPath, dryRun, ...result }));
 }
 

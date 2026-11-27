@@ -60,11 +60,9 @@ describe('createRedactingLogger', () => {
     const logger = createRedactingLogger(base, []);
     getChildLogger(logger, { apiKey: 'secret-value' }).info('msg', original);
     expect(original.nested.password).toBe('pw');
-    expect(base.info).toHaveBeenCalledWith(
-      { apiKey: REDACTED },
-      'msg',
-      { nested: { password: REDACTED, safe: true } },
-    );
+    expect(base.info).toHaveBeenCalledWith({ apiKey: REDACTED }, 'msg', {
+      nested: { password: REDACTED, safe: true },
+    });
   });
 
   it('is safe with noopLogger and non-object arguments', () => {

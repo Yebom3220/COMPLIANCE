@@ -73,7 +73,9 @@ export class OfsiSanctionsProvider implements SanctionsProvider {
 
     let addressIndex = findColumn(addressColumnName);
     if (addressIndex === -1 && !addressColumnName) {
-      addressIndex = header.findIndex((cell) => cell.includes('stellar') && cell.includes('address'));
+      addressIndex = header.findIndex(
+        (cell) => cell.includes('stellar') && cell.includes('address'),
+      );
     }
     if (addressIndex === -1 && !addressColumnName) {
       addressIndex = header.findIndex((cell) => cell.includes('address'));

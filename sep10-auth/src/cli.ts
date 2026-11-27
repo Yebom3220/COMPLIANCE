@@ -1,7 +1,46 @@
-import { buildChallenge } from './challenge';
-import { signJwt, decodeJwt, verifyJwt } from './jwt';
-import { verifyChallenge } from './verify';
-import { Sep10Error } from './errors';
+/**
+ * Copyright (c) 2026 stellar-compliance-kit
+ * SPDX-License-Identifier: MIT
+ */
+
+import { createHmac, timingSafeEqual } from 'crypto';
+import { Keypair } from '@stellar/stellar-sdk';
+import { generateChallenge } from './challenge';
+import { issueJwt } from './jwt';
+
+interface DecodedJwt {
+  header: Record<string, unknown>;
+  payload: Record<string, unknown>;
+}
+
+function decodeJwt(token: string): DecodedJwt {
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    throw new Error('token is not a JWT (expected three dot-separated segments)');
+  }
+  const parse = (segment: string, label: string): Record<string, unknown> => {
+    try {
+      return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8')) as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      throw new Error(`token ${label} is not valid base64url JSON`);
+    }
+  };
+  return { header: parse(parts[0], 'header'), payload: parse(parts[1], 'payload') };
+}
+
+/** Verifies an HS256 signature produced by {@link issueJwt}. */
+function verifyHs256(token: string, secret: string): { valid: boolean; reason?: string } {
+  const [header, payload, signature] = token.split('.');
+  const expected = createHmac('sha256', secret).update(`${header}.${payload}`).digest();
+  const provided = Buffer.from(signature ?? '', 'base64url');
+  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+    return { valid: false, reason: 'signature mismatch' };
+  }
+  return { valid: true };
+}
 
 export interface CliIO {
   stdout: (msg: string) => void;
@@ -60,18 +99,12 @@ function parseArgs(argv: string[]): ParsedArgs {
   };
 }
 
-function getStringFlag(
-  flags: Record<string, string | boolean>,
-  name: string,
-): string | undefined {
+function getStringFlag(flags: Record<string, string | boolean>, name: string): string | undefined {
   const value = flags[name];
   return typeof value === 'string' ? value : undefined;
 }
 
-function getBooleanFlag(
-  flags: Record<string, string | boolean>,
-  name: string,
-): boolean {
+function getBooleanFlag(flags: Record<string, string | boolean>, name: string): boolean {
   return flags[name] === true || flags[name] === 'true';
 }
 
@@ -95,8 +128,7 @@ Options for "token issue":
 
 Options for "token inspect":
   --token <jwt>              The JWT to inspect (required)
-  --secret <S...>            Secret key used to verify the signature (optional)
-  --public-key <G...>        Public key used to verify the signature (optional)
+  --secret <S...>            Secret used to verify the HS256 signature (optional)
 
 Global options:
   --allow-insecure-dev       Allow running when NODE_ENV=production
@@ -110,19 +142,13 @@ function printHelp(io: CliIO): void {
 }
 
 function formatError(err: unknown): string {
-  if (err instanceof Sep10Error) {
-    return `Error: ${err.message}`;
-  }
   if (err instanceof Error) {
     return `Error: ${err.message}`;
   }
   return `Error: ${String(err)}`;
 }
 
-async function handleTokenIssue(
-  parsed: ParsedArgs,
-  io: CliIO,
-): Promise<number> {
+async function handleTokenIssue(parsed: ParsedArgs, io: CliIO): Promise<number> {
   const secret = getStringFlag(parsed.flags, 'secret');
   const homeDomain = getStringFlag(parsed.flags, 'home-domain');
 
@@ -151,19 +177,22 @@ async function handleTokenIssue(
   }
 
   try {
-    const challenge = await buildChallenge({
-      serverSecret: secret,
+    const serverKeypair = Keypair.fromSecret(secret);
+    const subject = clientAccount ?? serverKeypair.publicKey();
+    // Building the challenge validates the domains, account, and timeout the
+    // same way the server does, so the CLI rejects inputs the server would.
+    generateChallenge(subject, serverKeypair, {
       homeDomain,
-      clientAccount,
       webAuthDomain,
       networkPassphrase,
-      timeout,
+      timeoutSeconds: timeout ?? 300,
     });
 
-    const token = await signJwt({
-      challenge,
-      serverSecret: secret,
-      networkPassphrase,
+    const token = issueJwt({
+      secret,
+      issuer: homeDomain,
+      subject,
+      expiresInSeconds: timeout ?? 300,
     });
 
     io.stdout(token);
@@ -174,10 +203,7 @@ async function handleTokenIssue(
   }
 }
 
-async function handleTokenInspect(
-  parsed: ParsedArgs,
-  io: CliIO,
-): Promise<number> {
+async function handleTokenInspect(parsed: ParsedArgs, io: CliIO): Promise<number> {
   const token = getStringFlag(parsed.flags, 'token');
   if (!token) {
     io.stderr('Error: --token is required for "token inspect"');
@@ -185,7 +211,6 @@ async function handleTokenInspect(
   }
 
   const secret = getStringFlag(parsed.flags, 'secret');
-  const publicKey = getStringFlag(parsed.flags, 'public-key');
 
   try {
     const decoded = decodeJwt(token);
@@ -217,12 +242,8 @@ async function handleTokenInspect(
     }
     io.stdout('');
 
-    if (secret || publicKey) {
-      const verification = await verifyJwt({
-        token,
-        serverSecret: secret,
-        publicKey,
-      });
+    if (secret) {
+      const verification = verifyHs256(token, secret);
 
       if (verification.valid) {
         io.stdout('Signature: VALID');
@@ -231,7 +252,7 @@ async function handleTokenInspect(
         return 1;
       }
     } else {
-      io.stdout('Signature: not verified (provide --secret or --public-key to verify)');
+      io.stdout('Signature: not verified (provide --secret to verify)');
     }
 
     return 0;
@@ -241,10 +262,7 @@ async function handleTokenInspect(
   }
 }
 
-async function handleToken(
-  parsed: ParsedArgs,
-  io: CliIO,
-): Promise<number> {
+async function handleToken(parsed: ParsedArgs, io: CliIO): Promise<number> {
   switch (parsed.subcommand) {
     case 'issue':
       return handleTokenIssue(parsed, io);
@@ -259,10 +277,7 @@ async function handleToken(
   }
 }
 
-export async function runCli(
-  argv: string[],
-  options: RunCliOptions = {},
-): Promise<number> {
+export async function runCli(argv: string[], options: RunCliOptions = {}): Promise<number> {
   const io = options.io ?? defaultIO;
   const env = options.env ?? process.env;
 

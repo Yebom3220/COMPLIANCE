@@ -126,7 +126,11 @@ export function createSemaphore(limit: number): Semaphore {
 
   return {
     acquire: (options?: SemaphoreAcquireOptions) => {
-      options?.signal?.throwIfAborted();
+      // Surface an already-aborted signal as a rejected promise, matching the
+      // async contract, rather than throwing synchronously.
+      if (options?.signal?.aborted) {
+        return Promise.reject(options.signal.reason ?? new Error('Aborted'));
+      }
 
       if (inUse < limit) {
         inUse++;

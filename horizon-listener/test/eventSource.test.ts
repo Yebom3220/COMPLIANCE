@@ -224,7 +224,7 @@ describe('RpcEventSource', () => {
         timeoutMs: 1000,
       });
 
-      source['server'] = mockServer as any;
+      (source as any).servers.set(source.activeRpcUrl, mockServer);
 
       const promise = source.getEvents(undefined);
 
@@ -250,12 +250,13 @@ describe('RpcEventSource', () => {
         }),
       };
       const source = new RpcEventSource({
+        startLedger: 1000,
         rpcUrl: 'http://localhost:8000',
         networkPassphrase: 'Test SDF Network ; September 2015',
         contractIds: ['CTEST'],
         timeoutMs: 1000,
       });
-      source['server'] = mockServer as never;
+      (source as any).servers.set(source.activeRpcUrl, mockServer);
 
       const promise = source.getEvents(undefined);
       jest.advanceTimersByTime(1000);
@@ -298,7 +299,7 @@ describe('RpcEventSource', () => {
         timeoutMs: 5000,
       });
 
-      source['server'] = mockServer as any;
+      (source as any).servers.set(source.activeRpcUrl, mockServer);
 
       const result = await source.getEvents(undefined);
 
@@ -320,13 +321,13 @@ describe('RpcEventSource', () => {
     };
 
     const source = new RpcEventSource({
-        startLedger: 1000,
+      startLedger: 1000,
       rpcUrl: 'http://localhost:8000',
       networkPassphrase: 'Test SDF Network ; September 2015',
       contractIds: ['CTEST'],
     });
 
-    source['server'] = mockServer as any;
+    (source as any).servers.set(source.activeRpcUrl, mockServer);
 
     const result = await source.getEvents(undefined);
 
@@ -345,13 +346,13 @@ describe('RpcEventSource', () => {
     };
 
     const source = new RpcEventSource({
-        startLedger: 1000,
+      startLedger: 1000,
       rpcUrl: 'http://localhost:8000',
       networkPassphrase: 'Test SDF Network ; September 2015',
       contractIds: ['CTEST'],
     });
 
-    source['server'] = mockServer as any;
+    (source as any).servers.set(source.activeRpcUrl, mockServer);
 
     // When calling with a specific cursor that we know we came from
     const result = await source.getEvents('known-cursor-123');
@@ -372,13 +373,13 @@ describe('RpcEventSource', () => {
     };
 
     const source = new RpcEventSource({
-        startLedger: 1000,
+      startLedger: 1000,
       rpcUrl: 'http://localhost:8000',
       networkPassphrase: 'Test SDF Network ; September 2015',
       contractIds: ['CTEST'],
     });
 
-    source['server'] = mockServer as any;
+    (source as any).servers.set(source.activeRpcUrl, mockServer);
 
     // When calling without an input cursor
     const result = await source.getEvents(undefined);
@@ -422,7 +423,11 @@ describe('decodeScValToJson fuzz harness (issue #1051)', () => {
     for (let i = 0; i < bits; i += 16) {
       value = (value << 16n) | BigInt(randomInt(rng, 0x10000));
     }
-    return value;
+    return value & ((1n << BigInt(bits)) - 1n);
+  }
+
+  function bytes32(rng: () => number): Buffer {
+    return Buffer.from(Array.from({ length: 32 }, () => randomInt(rng, 256)));
   }
 
   function randomBytes(rng: () => number, maxLen: number): Buffer {
@@ -447,20 +452,16 @@ describe('decodeScValToJson fuzz harness (issue #1051)', () => {
   function randomScAddress(rng: () => number): xdr.ScAddress {
     const kind = randomInt(rng, 3);
     if (kind === 0) {
-      return xdr.ScAddress.scAddressTypeAccount(
-        xdr.PublicKey.publicKeyTypeEd25519(randomBytes(rng, 32).length === 32 ? randomBytes(rng, 32) : Buffer.alloc(32)),
-      );
+      return xdr.ScAddress.scAddressTypeAccount(xdr.PublicKey.publicKeyTypeEd25519(bytes32(rng)));
     }
     if (kind === 1) {
-      return xdr.ScAddress.scAddressTypeContract(
-        xdr.ScContractId.fromXDR(randomBytes(rng, 32).length === 32 ? randomBytes(rng, 32) : Buffer.alloc(32)),
-      );
+      return xdr.ScAddress.scAddressTypeContract(bytes32(rng) as unknown as xdr.ContractId);
     }
     // muxed account with a 32-byte ed25519 key
     return xdr.ScAddress.scAddressTypeMuxedAccount(
-      xdr.MuxedEd25519Account.fromXDR({
+      new xdr.MuxedEd25519Account({
         id: xdr.Uint64.fromString(randomBigInt(rng, 64).toString()),
-        ed25519: randomBytes(rng, 32).length === 32 ? randomBytes(rng, 32) : Buffer.alloc(32),
+        ed25519: bytes32(rng),
       }),
     );
   }
@@ -495,14 +496,14 @@ describe('decodeScValToJson fuzz harness (issue #1051)', () => {
         return xdr.ScVal.scvAddress(randomScAddress(rng));
       case 12:
         return xdr.ScVal.scvI128(
-          xdr.Int128Parts.fromXDR({
+          new xdr.Int128Parts({
             hi: xdr.Int64.fromString(randomBigInt(rng, 63).toString()),
             lo: xdr.Uint64.fromString(randomBigInt(rng, 64).toString()),
           }),
         );
       case 13:
         return xdr.ScVal.scvU128(
-          xdr.Uint128Parts.fromXDR({
+          new xdr.UInt128Parts({
             hi: xdr.Uint64.fromString(randomBigInt(rng, 64).toString()),
             lo: xdr.Uint64.fromString(randomBigInt(rng, 64).toString()),
           }),
@@ -597,9 +598,12 @@ describe('decodeScValToJson fuzz harness (issue #1051)', () => {
       let value = randomScVal(rng, 0);
       const depth = 1 + randomInt(rng, 5);
       for (let d = 0; d < depth; d++) {
-        value = rng() < 0.5 ? xdr.ScVal.scvVec([value]) : xdr.ScVal.scvMap([
-          new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(`k${d}`), val: value }),
-        ]);
+        value =
+          rng() < 0.5
+            ? xdr.ScVal.scvVec([value])
+            : xdr.ScVal.scvMap([
+                new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(`k${d}`), val: value }),
+              ]);
       }
       const decoded = xdr.ScVal.fromXDR(value.toXDR());
       let result: unknown;

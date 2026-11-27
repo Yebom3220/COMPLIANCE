@@ -180,4 +180,5 @@ export {
   type LeaderElector,
   type LeaderElectionOptions,
   type RedisLeaderElectorOptions,
+  type LeaderLockClient,
 } from './leaderElection';

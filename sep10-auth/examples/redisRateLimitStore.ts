@@ -174,12 +174,7 @@ export class RedisRateLimitStore implements RateLimitStore {
     maxRequests: number,
   ): Promise<RateLimitDecision> {
     const redisKey = `${this.keyPrefix}${key}`;
-    const result = await this.redis.eval(
-      INCR_SCRIPT,
-      1,
-      redisKey,
-      String(windowMs),
-    );
+    const result = await this.redis.eval(INCR_SCRIPT, 1, redisKey, String(windowMs));
 
     // The Lua script returns [count, remainingMs].
     // ioredis surfaces this as a plain JS array; node-redis also returns an array.

@@ -3,11 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import {
-  DEFAULT_SUMMARY_QUANTILES,
-  MetricsRegistry,
-  NoopMetricsRegistry,
-} from '../src/index';
+import { DEFAULT_SUMMARY_QUANTILES, MetricsRegistry, NoopMetricsRegistry } from '../src/index';
 
 type Phase = 'fetch' | 'parse';
 

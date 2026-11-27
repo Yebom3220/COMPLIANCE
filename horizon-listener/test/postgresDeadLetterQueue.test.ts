@@ -27,7 +27,9 @@ class FakePgClient implements PostgresClient {
     }
     if (text.startsWith('SELECT COUNT')) return { rows: [{ count: this.rows.length }] };
     if (text.startsWith('SELECT event')) {
-      return { rows: [...this.rows].sort((a, b) => String(a.event_id).localeCompare(String(b.event_id))) };
+      return {
+        rows: [...this.rows].sort((a, b) => String(a.event_id).localeCompare(String(b.event_id))),
+      };
     }
     if (text.startsWith('DELETE') && values) {
       const before = this.rows.length;

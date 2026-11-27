@@ -5,6 +5,56 @@
 
 import { rpc } from '@stellar/stellar-sdk';
 import { type EventDecodeMode, decodeScValToJson, decodeTopicToString } from './decode';
+import { type AnyMetricsRegistry, NoopMetricsRegistry } from './metrics';
+
+/**
+ * Raised when the requested cursor/startLedger points at history the RPC node
+ * has already pruned (i.e. it falls outside the node's retention window).
+ * Retrying the same request can never succeed, so the listener stops (or, with
+ * `onGap: 'skipToOldest'`, resumes from `oldestAvailable`).
+ */
+export class CursorOutOfRangeError extends Error {
+  readonly requested: string | number | undefined;
+  readonly oldestAvailable: number | undefined;
+
+  constructor(
+    requested: string | number | undefined,
+    oldestAvailable: number | undefined,
+    cause?: unknown,
+  ) {
+    super(
+      `horizon-listener: requested ${requested ?? 'position'} is outside the RPC retention window` +
+        (oldestAvailable != null ? ` (oldest available ledger: ${oldestAvailable})` : ''),
+    );
+    this.name = 'CursorOutOfRangeError';
+    this.requested = requested;
+    this.oldestAvailable = oldestAvailable;
+    if (cause !== undefined) (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+const OUT_OF_RANGE_PATTERN =
+  /out of range|ledger range|outside (of )?the (retention|ledger)|pruned|older than the oldest/i;
+
+/**
+ * Converts a Soroban RPC "out of range" error into a {@link CursorOutOfRangeError};
+ * returns undefined for any other error.
+ */
+export function toCursorOutOfRangeError(
+  err: unknown,
+  requested: string | number | undefined,
+): CursorOutOfRangeError | undefined {
+  if (err instanceof CursorOutOfRangeError) return err;
+  const e = err as {
+    message?: unknown;
+    code?: unknown;
+    response?: { data?: { error?: { message?: unknown } } };
+  };
+  const message = String(e?.response?.data?.error?.message ?? e?.message ?? err ?? '');
+  if (!OUT_OF_RANGE_PATTERN.test(message)) return undefined;
+  const range = /(\d+)\s*-\s*(\d+)/.exec(message);
+  return new CursorOutOfRangeError(requested, range ? Number(range[1]) : undefined, err);
+}
 
 /**
  * A normalised representation of a single Soroban contract event as returned
@@ -91,6 +141,11 @@ export interface EventSource {
   getEvents(
     cursor: string | undefined,
   ): Promise<{ events: RawContractEvent[]; nextCursor: string; latestLedger?: number }>;
+  /**
+   * Optional: restart from `ledger` on the next cursor-less call. Used by the
+   * listener's `onGap: 'skipToOldest'` recovery after a retention gap.
+   */
+  resetToLedger?(ledger: number): void;
 }
 
 export interface RpcEventSourceOptions {
@@ -130,6 +185,18 @@ export interface RpcEventSourceOptions {
    * JSON-encoded so `topic` stays `string[]`.
    */
   decode?: EventDecodeMode;
+  /**
+   * Optional topic filters passed through to Soroban RPC `getEvents`. Each
+   * filter is an array of 1-4 topic segments (base64 XDR `ScVal` strings),
+   * where `*` matches any single segment. Events matching any filter are
+   * returned. Left undefined, all topics are returned.
+   */
+  topics?: string[][];
+  /**
+   * Which event types to request: `contract` (default), `system`,
+   * `diagnostic`, or `all` (no type restriction).
+   */
+  eventType?: RpcEventType;
 }
 
 export type RpcEventType = 'contract' | 'system' | 'diagnostic' | 'all';
@@ -186,9 +253,15 @@ export class RpcEventSource implements EventSource {
   private failedOverAt = 0;
 
   constructor(options: RpcEventSourceOptions) {
-    this.rpcUrls = options.rpcUrls?.length ? options.rpcUrls : options.rpcUrl ? [options.rpcUrl] : [];
+    this.rpcUrls = options.rpcUrls?.length
+      ? options.rpcUrls
+      : options.rpcUrl
+        ? [options.rpcUrl]
+        : [];
     if (this.rpcUrls.length === 0) {
-      throw new Error('horizon-listener: RpcEventSource requires `rpcUrl` or a non-empty `rpcUrls` array');
+      throw new Error(
+        'horizon-listener: RpcEventSource requires `rpcUrl` or a non-empty `rpcUrls` array',
+      );
     }
     this.metrics = options.metrics ?? new NoopMetricsRegistry();
     this.startLedger = options.startLedger;
@@ -199,7 +272,9 @@ export class RpcEventSource implements EventSource {
     }
     if (options.topics !== undefined) {
       if (!Array.isArray(options.topics)) {
-        throw new Error('horizon-listener: RpcEventSource `topics` must be an array of topic filters');
+        throw new Error(
+          'horizon-listener: RpcEventSource `topics` must be an array of topic filters',
+        );
       }
       options.topics.forEach((filter, i) => {
         if (
@@ -251,6 +326,16 @@ export class RpcEventSource implements EventSource {
     return [filter];
   }
 
+  /** The RPC endpoint currently in use (changes on failover). */
+  get activeRpcUrl(): string {
+    return this.rpcUrls[this.urlIndex];
+  }
+
+  /** Restart from `ledger` on the next cursor-less call (retention-gap recovery). */
+  resetToLedger(ledger: number): void {
+    this.startLedger = ledger;
+  }
+
   private getServer(): rpc.Server {
     const url = this.activeRpcUrl;
     let server = this.servers.get(url);
@@ -296,7 +381,36 @@ export class RpcEventSource implements EventSource {
   async getEvents(
     cursor: string | undefined,
   ): Promise<{ events: RawContractEvent[]; nextCursor: string; latestLedger?: number }> {
-    if (!cursor && this.options.startLedger == null) {
+    // Return to a healthy primary once the cooldown has elapsed.
+    if (
+      this.urlIndex !== 0 &&
+      Date.now() - this.failedOverAt >= (this.options.primaryCooldownMs ?? 60_000)
+    ) {
+      this.switchTo(0);
+    }
+    try {
+      const result = await this.fetchEvents(cursor);
+      this.consecutiveFailures = 0;
+      return result;
+    } catch (err) {
+      const gapErr = toCursorOutOfRangeError(err, cursor ?? this.startLedger);
+      if (gapErr) throw gapErr;
+      this.consecutiveFailures += 1;
+      if (
+        this.rpcUrls.length > 1 &&
+        this.consecutiveFailures >= (this.options.failoverAfter ?? 3)
+      ) {
+        this.failedOverAt = Date.now();
+        this.switchTo((this.urlIndex + 1) % this.rpcUrls.length);
+      }
+      throw err;
+    }
+  }
+
+  private async fetchEvents(
+    cursor: string | undefined,
+  ): Promise<{ events: RawContractEvent[]; nextCursor: string; latestLedger?: number }> {
+    if (!cursor && this.startLedger == null) {
       throw new Error(
         'horizon-listener: RpcEventSource requires `startLedger` for the first cursor-less ' +
           "getEvents call. Pass a recent ledger within the RPC node's event retention window " +
@@ -313,7 +427,7 @@ export class RpcEventSource implements EventSource {
             filters: this.buildFilters(),
           }
         : {
-            startLedger: this.options.startLedger,
+            startLedger: this.startLedger,
             filters: this.buildFilters(),
           }
     ) as GetEventsRequest;

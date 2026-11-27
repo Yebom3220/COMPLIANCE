@@ -36,22 +36,16 @@
  */
 // export const runtime = "edge";
 
-import {
-  buildChallenge,
-  submitChallenge,
-  type Sep10ClientOptions,
-} from "@stellar/sep10-auth";
+import { buildChallenge, submitChallenge, type Sep10ClientOptions } from '@stellar/sep10-auth';
 
 /**
  * Shared client options. `serverSigningKey` / `homeDomain` come from env vars
  * so the same handler works in dev and production.
  */
 const clientOptions: Sep10ClientOptions = {
-  homeDomain: process.env.SEP10_HOME_DOMAIN ?? "example.com",
-  serverSigningKey: process.env.SEP10_SERVER_SIGNING_KEY ?? "",
-  networkPassphrase:
-    process.env.STELLAR_NETWORK_PASSPHRASE ??
-    "Test SDF Network ; September 2015",
+  homeDomain: process.env.SEP10_HOME_DOMAIN ?? 'example.com',
+  serverSigningKey: process.env.SEP10_SERVER_SIGNING_KEY ?? '',
+  networkPassphrase: process.env.STELLAR_NETWORK_PASSPHRASE ?? 'Test SDF Network ; September 2015',
 };
 
 /**
@@ -62,13 +56,10 @@ const clientOptions: Sep10ClientOptions = {
  */
 export async function GET(request: Request): Promise<Response> {
   const { searchParams } = new URL(request.url);
-  const account = searchParams.get("account");
+  const account = searchParams.get('account');
 
   if (!account) {
-    return Response.json(
-      { error: "missing required query param: account" },
-      { status: 400 },
-    );
+    return Response.json({ error: 'missing required query param: account' }, { status: 400 });
   }
 
   try {
@@ -77,7 +68,7 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ transaction: challenge.transaction });
   } catch (err) {
     return Response.json(
-      { error: err instanceof Error ? err.message : "failed to build challenge" },
+      { error: err instanceof Error ? err.message : 'failed to build challenge' },
       { status: 500 },
     );
   }
@@ -95,14 +86,11 @@ export async function POST(request: Request): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalid JSON body" }, { status: 400 });
+    return Response.json({ error: 'invalid JSON body' }, { status: 400 });
   }
 
   if (!body.transaction) {
-    return Response.json(
-      { error: "missing required field: transaction" },
-      { status: 400 },
-    );
+    return Response.json({ error: 'missing required field: transaction' }, { status: 400 });
   }
 
   try {
@@ -113,7 +101,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ token: session.token });
   } catch (err) {
     return Response.json(
-      { error: err instanceof Error ? err.message : "failed to verify challenge" },
+      { error: err instanceof Error ? err.message : 'failed to verify challenge' },
       { status: 401 },
     );
   }

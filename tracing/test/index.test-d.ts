@@ -37,23 +37,31 @@ expectType<Span>(startSpan('name', { kind: SpanKind.INTERNAL }));
 expectType<Span>(startSpan('name', { attributes: { key: 'value' } }));
 
 // startActiveSpan
-expectType<Span>(startActiveSpan('name', (span) => {
-  expectType<Span>(span);
-  return span;
-}));
-expectType<number>(startActiveSpan('name', (span) => {
-  expectType<Span>(span);
-  return 42;
-}));
+expectType<Span>(
+  startActiveSpan('name', (span) => {
+    expectType<Span>(span);
+    return span;
+  }),
+);
+expectType<number>(
+  startActiveSpan('name', (span) => {
+    expectType<Span>(span);
+    return 42;
+  }),
+);
 
 // withSpan
-expectType<Promise<void>>(withSpan('name', async (span) => {
-  expectType<Span>(span);
-}));
-expectType<Promise<string>>(withSpan('name', async (span) => {
-  expectType<Span>(span);
-  return 'result';
-}));
+expectType<Promise<void>>(
+  withSpan('name', async (span) => {
+    expectType<Span>(span);
+  }),
+);
+expectType<Promise<string>>(
+  withSpan('name', async (span) => {
+    expectType<Span>(span);
+    return 'result';
+  }),
+);
 
 // Span
 declare const span: Span;
@@ -68,10 +76,12 @@ expectType<boolean>(span.isRecording());
 // Tracer
 declare const tracer: Tracer;
 expectType<Span>(tracer.startSpan('name'));
-expectType<Span>(tracer.startActiveSpan('name', (s) => {
-  expectType<Span>(s);
-  return s;
-}));
+expectType<Span>(
+  tracer.startActiveSpan('name', (s) => {
+    expectType<Span>(s);
+    return s;
+  }),
+);
 
 // SpanContext
 declare const spanContext: SpanContext;
@@ -93,9 +103,11 @@ expectType<SpanKind>(SpanKind.CONSUMER);
 
 // context
 expectType<Context>(context.active());
-expectType<Context>(context.with(context.active(), () => {
-  return context.active();
-}));
+expectType<Context>(
+  context.with(context.active(), () => {
+    return context.active();
+  }),
+);
 expectType<Context>(context.bind(context.active(), () => {}));
 
 // propagation

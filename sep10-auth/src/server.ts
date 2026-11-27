@@ -1,80 +1,77 @@
-import express, { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { createClient } from "redis";
+/**
+ * Copyright (c) 2026 stellar-compliance-kit
+ * SPDX-License-Identifier: MIT
+ */
 
-const app = express();
-app.use(express.json());
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import {
+  introspectToken,
+  isAuthorizedIntrospectionCaller,
+  createMemoryRevocationStore,
+  type RevocationStore,
+} from './token';
 
-const JWT_SECRET = process.env.JWT_SECRET || "change-me";
-const INTROSPECT_SECRET = process.env.INTROSPECT_SECRET || "";
-const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
-
-const redis = createClient({ url: REDIS_URL });
-redis.connect().catch((err) => {
-  console.error("redis connect failed", err);
-});
-
-interface Sep10Claims {
-  sub: string;
-  exp: number;
-  iat?: number;
-  client_domain?: string;
-  jti?: string;
+export interface IntrospectionRouterOptions {
+  /** HMAC secret the SEP-10 tokens were signed with. */
+  jwtSecret: string;
+  /**
+   * Shared secret resource servers must present (as `Authorization: Bearer <secret>`
+   * or `X-Introspect-Secret`) to call the endpoint.
+   */
+  introspectionSecret: string;
+  /** Revocation lookup; defaults to an in-memory store. */
+  revocationStore?: RevocationStore;
 }
 
-function isRevoked(jti: string | undefined): Promise<boolean> {
-  if (!jti) return Promise.resolve(false);
-  return redis
-    .get(`revoked:${jti}`)
-    .then((val) => val !== null)
-    .catch(() => false);
-}
-
-function requireIntrospectAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  if (!INTROSPECT_SECRET) {
-    res.status(500).json({ error: "introspection not configured" });
-    return;
+/**
+ * Builds an Express router exposing `POST /introspect`, which lets resource
+ * servers check whether a SEP-10 token is valid and not revoked. Responds with
+ * `{ active, sub, exp, client_domain }` (RFC 7662 style); inactive tokens only
+ * ever return `{ active: false }`.
+ *
+ * @example
+ * ```ts
+ * app.use(express.json());
+ * app.use(createIntrospectionRouter({
+ *   jwtSecret: process.env.JWT_SECRET!,
+ *   introspectionSecret: process.env.INTROSPECT_SECRET!,
+ * }));
+ * ```
+ */
+export function createIntrospectionRouter(options: IntrospectionRouterOptions): Router {
+  if (!options.jwtSecret) {
+    throw new Error('sep10-auth: createIntrospectionRouter requires a jwtSecret');
   }
-  const header = req.header("authorization") || "";
-  const match = /^Bearer\s+(.+)$/i.exec(header);
-  const provided = match ? match[1] : req.header("x-introspect-secret") || "";
-  if (!provided || provided !== INTROSPECT_SECRET) {
-    res.status(401).json({ error: "unauthorized" });
-    return;
+  if (!options.introspectionSecret) {
+    throw new Error('sep10-auth: createIntrospectionRouter requires an introspectionSecret');
   }
-  next();
-}
+  const store = options.revocationStore ?? createMemoryRevocationStore();
+  const router = Router();
 
-app.post("/introspect", requireIntrospectAuth, async (req: Request, res: Response) => {
-  const token = typeof req.body?.token === "string" ? req.body.token : "";
-  if (!token) {
-    res.json({ active: false });
-    return;
-  }
+  const requireIntrospectAuth = (req: Request, res: Response, next: NextFunction): void => {
+    const header = req.header('authorization') ?? '';
+    const match = /^Bearer\s+(.+)$/i.exec(header);
+    const provided = match ? match[1] : req.header('x-introspect-secret');
+    if (!isAuthorizedIntrospectionCaller(provided, options.introspectionSecret)) {
+      res.status(401).json({ error: 'unauthorized' });
+      return;
+    }
+    next();
+  };
 
-  let claims: Sep10Claims;
-  try {
-    claims = jwt.verify(token, JWT_SECRET) as Sep10Claims;
-  } catch {
-    res.json({ active: false });
-    return;
-  }
-
-  if (await isRevoked(claims.jti)) {
-    res.json({ active: false });
-    return;
-  }
-
-  res.json({
-    active: true,
-    sub: claims.sub,
-    exp: claims.exp,
-    client_domain: claims.client_domain,
+  router.post('/introspect', requireIntrospectAuth, async (req: Request, res: Response) => {
+    const body = req.body as { token?: unknown } | undefined;
+    const token = typeof body?.token === 'string' ? body.token : '';
+    if (!token) {
+      res.json({ active: false });
+      return;
+    }
+    try {
+      res.json(await introspectToken(token, options.jwtSecret, store));
+    } catch {
+      res.json({ active: false });
+    }
   });
-});
 
-export { app };
+  return router;
+}

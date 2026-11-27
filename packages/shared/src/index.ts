@@ -1,6 +1,6 @@
 // Shared utilities for Stellar address handling.
 
-const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 /**
  * Validate a Stellar address.
@@ -12,15 +12,15 @@ export function isValidStellarAddress(
   addr: unknown,
   options: { allowMuxed?: boolean; allowContract?: boolean } = {},
 ): boolean {
-  if (typeof addr !== "string" || addr.length !== 56) {
+  if (typeof addr !== 'string' || addr.length !== 56) {
     return false;
   }
 
   const prefix = addr[0];
   const allowed =
-    prefix === "G" ||
-    (prefix === "M" && options.allowMuxed === true) ||
-    (prefix === "C" && options.allowContract === true);
+    prefix === 'G' ||
+    (prefix === 'M' && options.allowMuxed === true) ||
+    (prefix === 'C' && options.allowContract === true);
 
   if (!allowed) {
     return false;
@@ -45,7 +45,7 @@ export function normalizeStellarAddress(
   addr: string,
   options: { allowMuxed?: boolean } = {},
 ): string {
-  if (options.allowMuxed && typeof addr === "string" && addr[0] === "M") {
+  if (options.allowMuxed && typeof addr === 'string' && addr[0] === 'M') {
     const base = muxedToBaseAccount(addr);
     if (base) {
       return base;
@@ -62,10 +62,10 @@ export function normalizeStellarAddress(
  * input is not a well-formed muxed address.
  */
 function muxedToBaseAccount(addr: string): string | null {
-  if (typeof addr !== "string" || addr[0] !== "M" || addr.length < 56) {
+  if (typeof addr !== 'string' || addr[0] !== 'M' || addr.length < 56) {
     return null;
   }
-  const base = "G" + addr.slice(1, 56);
+  const base = 'G' + addr.slice(1, 56);
   return isValidStellarAddress(base) ? base : null;
 }
 
@@ -74,7 +74,7 @@ function muxedToBaseAccount(addr: string): string | null {
  * and contract (`C...`) addresses.
  */
 export function redactAddress(addr: string): string {
-  if (typeof addr !== "string" || addr.length <= 8) {
+  if (typeof addr !== 'string' || addr.length <= 8) {
     return addr;
   }
   return `${addr.slice(0, 4)}...${addr.slice(-4)}`;

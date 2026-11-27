@@ -1,4 +1,4 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { StrKey } from '@stellar/stellar-sdk';
 
 export interface StellarAddressOptions {
   /** Accept muxed (`M...`) addresses in addition to base account (`G...`) addresses. */
@@ -14,11 +14,8 @@ export interface StellarAddressOptions {
  * Pass `{ allowMuxed: true }` to also accept muxed (`M...`) addresses and
  * `{ allowContract: true }` to also accept contract (`C...`) addresses.
  */
-export function isValidStellarAddress(
-  addr: unknown,
-  options: StellarAddressOptions = {},
-): boolean {
-  if (typeof addr !== "string" || addr.length === 0) {
+export function isValidStellarAddress(addr: unknown, options: StellarAddressOptions = {}): boolean {
+  if (typeof addr !== 'string' || addr.length === 0) {
     return false;
   }
 
@@ -44,12 +41,9 @@ export function isValidStellarAddress(
  * the underlying base account (`G...`) is returned. Otherwise the input is
  * returned unchanged.
  */
-export function normalizeStellarAddress(
-  addr: string,
-  options: StellarAddressOptions = {},
-): string {
+export function normalizeStellarAddress(addr: string, options: StellarAddressOptions = {}): string {
   if (options.allowMuxed && StrKey.isValidMed25519PublicKey(addr)) {
-    return StrKey.decodeMed25519PublicKey(addr).toString("hex");
+    return StrKey.decodeMed25519PublicKey(addr).toString('hex');
   }
 
   return addr;

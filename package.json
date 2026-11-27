@@ -92,12 +92,14 @@
   },
   "license": "MIT",
   "lint-staged": {
-    "*.{ts,js}": [
-      "prettier --write",
-      "eslint --fix --no-error-on-unmatched-pattern"
-    ],
-    "*.{json,md,yml,yaml}": [
+    "*.{ts,js,json,md,yml,yaml}": [
       "prettier --write"
+    ],
+    "{sep10-auth,sanctions-oracle,horizon-listener,tracing-types}/src/**/*.ts": [
+      "eslint --fix"
+    ],
+    "examples/full-stack-demo/server.js": [
+      "eslint --fix"
     ]
   }
 }

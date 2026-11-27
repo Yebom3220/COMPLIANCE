@@ -29,7 +29,9 @@ describe('W3C tracestate pass-through', () => {
     const ctx = { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), traceState: 'k=v' };
     expect(new DefaultTracer().injectTraceState(ctx)).toBe('k=v');
     expect(new NoopTracer().injectTraceState(ctx)).toBe('k=v');
-    expect(new DefaultTracer().injectTraceState({ traceId: ctx.traceId, spanId: ctx.spanId })).toBeUndefined();
+    expect(
+      new DefaultTracer().injectTraceState({ traceId: ctx.traceId, spanId: ctx.spanId }),
+    ).toBeUndefined();
   });
 
   it('normalizes and bounds tracestate values', () => {

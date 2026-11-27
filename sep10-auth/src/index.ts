@@ -147,3 +147,5 @@ export * from './router';
 export * from './errors';
 export * from './clientDomainCache';
 export type { Logger } from '@compliance-adapters/logger';
+export { createIntrospectionRouter, type IntrospectionRouterOptions } from './server';
+export { introspectToken, type IntrospectionResult } from './token';

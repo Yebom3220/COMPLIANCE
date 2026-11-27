@@ -88,7 +88,10 @@ export class UnSanctionsProvider implements SanctionsProvider {
   constructor(xmlOrOptions: string | UnSanctionsProviderOptions) {
     const options =
       typeof xmlOrOptions === 'string'
-        ? { xml: xmlOrOptions.trimStart().startsWith('<') ? xmlOrOptions : undefined, filePath: xmlOrOptions }
+        ? {
+            xml: xmlOrOptions.trimStart().startsWith('<') ? xmlOrOptions : undefined,
+            filePath: xmlOrOptions,
+          }
         : xmlOrOptions;
     if (!options.xml && !options.filePath) {
       throw new Error('UnSanctionsProvider requires XML content or a filePath');
@@ -107,10 +110,7 @@ export class UnSanctionsProvider implements SanctionsProvider {
   }
 
   /** Fetch helper for callers that want to load the published feed themselves. */
-  static async fromUrl(
-    url: string,
-    fetchImpl: typeof fetch = fetch,
-  ): Promise<UnSanctionsProvider> {
+  static async fromUrl(url: string, fetchImpl: typeof fetch = fetch): Promise<UnSanctionsProvider> {
     const response = await fetchImpl(url);
     if (!response.ok) throw new Error(`Failed to fetch UN sanctions XML: ${response.status}`);
     return new UnSanctionsProvider({ xml: await response.text(), source: UN_SANCTIONS_SOURCE });

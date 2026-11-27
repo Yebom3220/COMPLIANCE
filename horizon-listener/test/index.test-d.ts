@@ -32,9 +32,7 @@ expectType<boolean>(listener.emit('message', {} as HorizonEvent));
 // --- createHorizonListener factory ---
 
 expectType<HorizonListener>(createHorizonListener());
-expectType<HorizonListener>(
-  createHorizonListener({} as HorizonListenerOptions)
-);
+expectType<HorizonListener>(createHorizonListener({} as HorizonListenerOptions));
 
 // --- HorizonListenerOptions ---
 

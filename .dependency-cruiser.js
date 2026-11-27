@@ -44,8 +44,7 @@ module.exports = {
         collapsePattern: 'node_modules/(@[^/]+/[^/]+|[^/]+)',
       },
       archi: {
-        collapsePattern:
-          '^(packages/[^/]+)/src|^node_modules/(@[^/]+/[^/]+|[^/]+)',
+        collapsePattern: '^(packages/[^/]+)/src|^node_modules/(@[^/]+/[^/]+|[^/]+)',
       },
     },
   },

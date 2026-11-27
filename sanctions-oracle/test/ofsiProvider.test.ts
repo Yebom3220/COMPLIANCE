@@ -21,9 +21,7 @@ const OTHER = Keypair.random().publicKey();
 
 describe('OfsiSanctionsProvider', () => {
   it('flags Stellar addresses from an OFSI consolidated CSV and reports the source', async () => {
-    const csvPath = writeTempCsv(
-      `Group ID,Name,Stellar Address\n1234,Example Entity,${FLAGGED}\n`,
-    );
+    const csvPath = writeTempCsv(`Group ID,Name,Stellar Address\n1234,Example Entity,${FLAGGED}\n`);
     const provider = new OfsiSanctionsProvider(csvPath, { sourceColumn: 'Group ID' });
 
     expect(await provider.checkAddress(FLAGGED)).toEqual({
@@ -41,9 +39,7 @@ describe('OfsiSanctionsProvider', () => {
   });
 
   it('skips invalid addresses and honors an explicit address column', async () => {
-    const csvPath = writeTempCsv(
-      `Name,Stellar Address,Notes\nBad,NOT-AN-ADDRESS,${FLAGGED}\n`,
-    );
+    const csvPath = writeTempCsv(`Name,Stellar Address,Notes\nBad,NOT-AN-ADDRESS,${FLAGGED}\n`);
     const provider = new OfsiSanctionsProvider(csvPath, { addressColumn: 'Stellar Address' });
 
     expect((await provider.checkAddress(FLAGGED)).flagged).toBe(false);
@@ -51,6 +47,8 @@ describe('OfsiSanctionsProvider', () => {
   });
 
   it('fails loudly when the configured list is missing', () => {
-    expect(() => new OfsiSanctionsProvider('/nonexistent/ofsi.csv')).toThrow(/OFSI CSV file not found/);
+    expect(() => new OfsiSanctionsProvider('/nonexistent/ofsi.csv')).toThrow(
+      /OFSI CSV file not found/,
+    );
   });
 });

@@ -1,5 +1,5 @@
-import type { NextFunction, Request, RequestHandler, Response } from "express";
-import jwt from "jsonwebtoken";
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import jwt from 'jsonwebtoken';
 
 export interface Sep10AuthOptions {
   /** Secret used to sign and verify SEP-10 tokens. */
@@ -22,13 +22,13 @@ export interface Sep10TokenPayload {
   [key: string]: unknown;
 }
 
-const DEFAULT_REQUEST_PROPERTY = "sep10";
+const DEFAULT_REQUEST_PROPERTY = 'sep10';
 
 /**
  * Issue a SEP-10 token. Sets `iat`, `nbf`, and `exp` claims.
  */
 export function issueSep10Token(
-  payload: Omit<Sep10TokenPayload, "iat" | "nbf" | "exp">,
+  payload: Omit<Sep10TokenPayload, 'iat' | 'nbf' | 'exp'>,
   secret: string,
   expiresInSeconds = 3600,
 ): string {
@@ -49,20 +49,16 @@ export function issueSep10Token(
  * clock skew between issuer and resource servers.
  */
 export function sep10Auth(options: Sep10AuthOptions): RequestHandler {
-  const {
-    secret,
-    clockToleranceSeconds = 0,
-    requestProperty = DEFAULT_REQUEST_PROPERTY,
-  } = options;
+  const { secret, clockToleranceSeconds = 0, requestProperty = DEFAULT_REQUEST_PROPERTY } = options;
 
   return (req: Request, res: Response, next: NextFunction): void => {
     const header = req.headers.authorization;
-    if (!header || !header.startsWith("Bearer ")) {
-      res.status(401).json({ error: "Missing bearer token" });
+    if (!header || !header.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Missing bearer token' });
       return;
     }
 
-    const token = header.slice("Bearer ".length).trim();
+    const token = header.slice('Bearer '.length).trim();
 
     try {
       const payload = jwt.verify(token, secret, {
@@ -72,7 +68,7 @@ export function sep10Auth(options: Sep10AuthOptions): RequestHandler {
       (req as Request & Record<string, unknown>)[requestProperty] = payload;
       next();
     } catch (err) {
-      res.status(401).json({ error: "Invalid token" });
+      res.status(401).json({ error: 'Invalid token' });
     }
   };
 }

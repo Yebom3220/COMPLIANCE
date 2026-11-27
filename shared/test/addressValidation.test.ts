@@ -35,7 +35,9 @@ describe('isValidStellarAddress', () => {
   });
 
   it('returns false for a string with an invalid prefix', () => {
-    expect(isValidStellarAddress('MAAZI4T7S6XNVW5RQFYNLJNHVBRFXRWUN5Q3NXPKV2HCEHZ3Y7WV2QHJR')).toBe(false);
+    expect(isValidStellarAddress('MAAZI4T7S6XNVW5RQFYNLJNHVBRFXRWUN5Q3NXPKV2HCEHZ3Y7WV2QHJR')).toBe(
+      false,
+    );
   });
 
   it('returns false for a string that is too short', () => {
@@ -43,7 +45,9 @@ describe('isValidStellarAddress', () => {
   });
 
   it('returns false for a string with lowercase letters in the payload', () => {
-    expect(isValidStellarAddress('GaaZI4T7S6XNVW5RQFYNLJNHVBRFXRWUN5Q3NXPKV2HCEHZ3Y7WV2QHJR')).toBe(false);
+    expect(isValidStellarAddress('GaaZI4T7S6XNVW5RQFYNLJNHVBRFXRWUN5Q3NXPKV2HCEHZ3Y7WV2QHJR')).toBe(
+      false,
+    );
   });
 
   it('returns false for a random non-Stellar string', () => {
@@ -103,92 +107,108 @@ describe('normalizeStellarAddress', () => {
 
 describe('resolveFederationAddress', () => {
   const accountId = Keypair.random().publicKey();
-  const originalFetch = global.fetch;
+  const FEDERATION_URL = 'https://fed.example.com/federation';
 
-  function mockFetchOnce(body: unknown, init: { ok?: boolean; status?: number } = {}) {
-    const fetchMock = jest.fn().mockResolvedValue({
-      ok: init.ok ?? true,
-      status: init.status ?? 200,
-      json: async () => body,
+  /**
+   * Routes the stellar.toml request and the SEP-2 federation request to
+   * separate canned responses, like a real domain + federation server.
+   */
+  function mockFederation(
+    federationBody: unknown,
+    init: { ok?: boolean; status?: number } = {},
+  ): jest.Mock {
+    return jest.fn(async (url: string) => {
+      if (String(url).includes('/.well-known/stellar.toml')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => `FEDERATION_SERVER = "${FEDERATION_URL}"\n`,
+        };
+      }
+      return {
+        ok: init.ok ?? true,
+        status: init.status ?? 200,
+        json: async () => federationBody,
+      };
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
-    return fetchMock;
   }
+
+  const resolve = (address: string, fetchMock: jest.Mock) =>
+    resolveFederationAddress(address, { fetch: fetchMock as unknown as typeof fetch });
 
   beforeEach(() => {
     clearFederationCache();
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
     jest.restoreAllMocks();
   });
 
-  it('resolves name*domain.com to an account id', async () => {
-    const fetchMock = mockFetchOnce({ stellar_address: accountId });
+  it('resolves name*domain.com to an account id via stellar.toml discovery', async () => {
+    const fetchMock = mockFederation({ account_id: accountId });
 
-    const result = await resolveFederationAddress('alice*example.com');
+    const result = await resolve('alice*example.com', fetchMock);
 
-    expect(result).toBe(accountId);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const calledUrl = String(fetchMock.mock.calls[0][0]);
-    expect(calledUrl).toContain('https://example.com/.well-known/stellar.toml');
+    expect(result).toEqual({ ok: true, value: accountId });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://example.com/.well-known/stellar.toml');
+    const federationUrl = new URL(String(fetchMock.mock.calls[1][0]));
+    expect(federationUrl.origin + federationUrl.pathname).toBe(FEDERATION_URL);
+    expect(federationUrl.searchParams.get('type')).toBe('name');
+    expect(federationUrl.searchParams.get('q')).toBe('alice*example.com');
   });
 
   it('caches successful resolutions so the second call does not hit the network', async () => {
-    const fetchMock = mockFetchOnce({ stellar_address: accountId });
+    const fetchMock = mockFederation({ account_id: accountId });
 
-    const first = await resolveFederationAddress('alice*example.com');
-    const second = await resolveFederationAddress('alice*example.com');
-
-    expect(first).toBe(accountId);
-    expect(second).toBe(accountId);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await resolve('alice*example.com', fetchMock)).toEqual({ ok: true, value: accountId });
+    expect(await resolve('alice*example.com', fetchMock)).toEqual({ ok: true, value: accountId });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('expires cached entries after the TTL', async () => {
-    const fetchMock = mockFetchOnce({ stellar_address: accountId });
+    const fetchMock = mockFederation({ account_id: accountId });
 
-    await resolveFederationAddress('alice*example.com');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await resolve('alice*example.com', fetchMock);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const nowSpy = jest.spyOn(Date, 'now');
     nowSpy.mockReturnValue(Date.now() + 10 * 60 * 1000);
 
-    await resolveFederationAddress('alice*example.com');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await resolve('alice*example.com', fetchMock);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it('rejects addresses that are not in name*domain.com format', async () => {
-    const fetchMock = mockFetchOnce({ stellar_address: accountId });
+  it('rejects addresses that are not in name*domain.com format without network calls', async () => {
+    const fetchMock = mockFederation({ account_id: accountId });
 
-    await expect(resolveFederationAddress('not-a-federation-address')).rejects.toThrow();
-    await expect(resolveFederationAddress('alice@example.com')).rejects.toThrow();
-    await expect(resolveFederationAddress('*example.com')).rejects.toThrow();
+    for (const bad of ['not-a-federation-address', 'alice@example.com', '*example.com']) {
+      const result = await resolve(bad, fetchMock);
+      expect(isErr(result) && result.error.code).toBe('INVALID_ADDRESS');
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('throws when the federation server responds with an error status', async () => {
-    mockFetchOnce({}, { ok: false, status: 500 });
-
-    await expect(resolveFederationAddress('alice*example.com')).rejects.toThrow();
+  it('returns FEDERATION_LOOKUP_FAILED when the federation server responds with an error status', async () => {
+    const result = await resolve(
+      'alice*example.com',
+      mockFederation({}, { ok: false, status: 500 }),
+    );
+    expect(isErr(result) && result.error.code).toBe('FEDERATION_LOOKUP_FAILED');
   });
 
-  it('throws when the federation server response has no stellar_address', async () => {
-    mockFetchOnce({});
-
-    await expect(resolveFederationAddress('alice*example.com')).rejects.toThrow();
+  it('returns an error when the federation response has no account_id', async () => {
+    const result = await resolve('alice*example.com', mockFederation({}));
+    expect(isErr(result)).toBe(true);
   });
 
   it('does not cache failed resolutions', async () => {
-    const failing = mockFetchOnce({}, { ok: false, status: 500 });
-    await expect(resolveFederationAddress('alice*example.com')).rejects.toThrow();
-    expect(failing).toHaveBeenCalledTimes(1);
+    const failing = mockFederation({}, { ok: false, status: 500 });
+    expect(isErr(await resolve('alice*example.com', failing))).toBe(true);
 
-    const succeeding = mockFetchOnce({ stellar_address: accountId });
-    const result = await resolveFederationAddress('alice*example.com');
-    expect(result).toBe(accountId);
-    expect(succeeding).toHaveBeenCalledTimes(1);
+    const succeeding = mockFederation({ account_id: accountId });
+    expect(await resolve('alice*example.com', succeeding)).toEqual({ ok: true, value: accountId });
+    expect(succeeding).toHaveBeenCalledTimes(2);
   });
 });
 

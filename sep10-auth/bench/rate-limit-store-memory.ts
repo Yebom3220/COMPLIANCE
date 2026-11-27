@@ -71,7 +71,7 @@ interface BenchmarkResult {
 // Measure old store
 gc();
 const beforeOld = heapMB();
-const oldStore = buildOldStore();  // kept alive so GC can't collect it
+const oldStore = buildOldStore(); // kept alive so GC can't collect it
 gc();
 const afterOld = heapMB();
 const oldDelta = Number((afterOld - beforeOld).toFixed(2));
@@ -89,8 +89,7 @@ const newDelta = Number((afterNew - beforeNew).toFixed(2));
 void newStore;
 
 const reductionMB = Number((oldDelta - newDelta).toFixed(2));
-const reductionPct =
-  oldDelta > 0 ? Number(((reductionMB / oldDelta) * 100).toFixed(1)) : 0;
+const reductionPct = oldDelta > 0 ? Number(((reductionMB / oldDelta) * 100).toFixed(1)) : 0;
 
 const result: BenchmarkResult = {
   benchmark: 'sep10-auth-rate-limit-store-memory',
@@ -108,13 +107,17 @@ if (process.argv.includes('--json')) {
   console.log(JSON.stringify(result, null, 2));
 } else {
   console.log(`\nRate-limit store memory benchmark`);
-  console.log(`  Keys: ${UNIQUE_KEYS.toLocaleString()}  ·  Requests/key: ${REQUESTS_PER_KEY}  ·  maxRequests: ${MAX_REQUESTS}`);
+  console.log(
+    `  Keys: ${UNIQUE_KEYS.toLocaleString()}  ·  Requests/key: ${REQUESTS_PER_KEY}  ·  maxRequests: ${MAX_REQUESTS}`,
+  );
   console.log(`  Old store (timestamp array): +${oldDelta.toFixed(2)} MB`);
   console.log(`  New store (two-bucket):      +${newDelta.toFixed(2)} MB`);
   if (reductionMB >= 0) {
     console.log(`  Reduction: ${reductionMB} MB  (${reductionPct}% less)\n`);
   } else {
-    console.log(`  Overhead: ${Math.abs(reductionMB)} MB  (new store uses more in this scenario)\n`);
+    console.log(
+      `  Overhead: ${Math.abs(reductionMB)} MB  (new store uses more in this scenario)\n`,
+    );
   }
   console.log(`BENCHMARK_RESULT_JSON=${JSON.stringify(result)}`);
 }

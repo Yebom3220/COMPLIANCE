@@ -221,8 +221,7 @@ describe('CsvSanctionsProvider', () => {
     const cases: MalformedCase[] = [
       {
         name: 'strips a leading UTF-8 BOM so header and first address parse',
-        csv:
-          '\uFEFFaddress,source\n' + `${VALID_ADDRESS},bom-source\n`,
+        csv: '\uFEFFaddress,source\n' + `${VALID_ADDRESS},bom-source\n`,
         expectedSource: 'bom-source',
       },
       {
@@ -232,18 +231,12 @@ describe('CsvSanctionsProvider', () => {
       },
       {
         name: 'parses quoted fields with embedded commas and escaped doubled quotes',
-        csv:
-          'address,source\n' +
-          `${VALID_ADDRESS},"OFAC, ""SDN"" List"\n`,
+        csv: 'address,source\n' + `${VALID_ADDRESS},"OFAC, ""SDN"" List"\n`,
         expectedSource: 'OFAC, "SDN" List',
       },
       {
         name: 'ignores empty lines between rows',
-        csv:
-          'address,source\n' +
-          '\n' +
-          `${VALID_ADDRESS},blank-line-source\n` +
-          '\n',
+        csv: 'address,source\n' + '\n' + `${VALID_ADDRESS},blank-line-source\n` + '\n',
         expectedSource: 'blank-line-source',
       },
     ];

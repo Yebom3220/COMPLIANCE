@@ -125,11 +125,9 @@ describe('ConsoleSpanExporter (issue #1031)', () => {
   it('is invoked by DefaultTracer with the expected span data', () => {
     const exported: SpanData[] = [];
     const consoleExporter = new ConsoleSpanExporter({ log: () => undefined });
-    const exportSpy = jest
-      .spyOn(consoleExporter, 'export')
-      .mockImplementation((span: SpanData) => {
-        exported.push(span);
-      });
+    const exportSpy = jest.spyOn(consoleExporter, 'export').mockImplementation((span: SpanData) => {
+      exported.push(span);
+    });
 
     const tracer = new DefaultTracer({ exporter: consoleExporter });
     const span = tracer.startSpan('payment_check');

@@ -3,11 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import {
-  MetricsRegistry,
-  NoopMetricsRegistry,
-  DEFAULT_HISTOGRAM_BUCKETS,
-} from '../src/index';
+import { MetricsRegistry, NoopMetricsRegistry, DEFAULT_HISTOGRAM_BUCKETS } from '../src/index';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -190,9 +186,7 @@ describe('DefaultHistogram', () => {
 
     const snap = reg.histogram.snapshot('fetch');
     // Collect finite keys (exclude '+Inf')
-    const finiteKeys = [...snap.buckets.keys()].filter(
-      (k): k is number => k !== '+Inf',
-    );
+    const finiteKeys = [...snap.buckets.keys()].filter((k): k is number => k !== '+Inf');
     for (let i = 1; i < finiteKeys.length; i++) {
       expect(finiteKeys[i]).toBeGreaterThan(finiteKeys[i - 1]);
     }
@@ -218,7 +212,9 @@ describe('MetricsRegistry.expose()', () => {
 
     expect(out).toContain(`# HELP ${PREFIX}_requests_total Total requests by phase and outcome`);
     expect(out).toContain(`# TYPE ${PREFIX}_requests_total counter`);
-    expect(out).toContain(`# HELP ${PREFIX}_duration_ms_bucket Histogram of phase durations in milliseconds`);
+    expect(out).toContain(
+      `# HELP ${PREFIX}_duration_ms_bucket Histogram of phase durations in milliseconds`,
+    );
     expect(out).toContain(`# TYPE ${PREFIX}_duration_ms histogram`);
   });
 
@@ -229,9 +225,7 @@ describe('MetricsRegistry.expose()', () => {
 
     for (const phase of PHASES) {
       for (const outcome of outcomes) {
-        expect(out).toContain(
-          `${PREFIX}_requests_total{phase="${phase}",outcome="${outcome}"} 0`,
-        );
+        expect(out).toContain(`${PREFIX}_requests_total{phase="${phase}",outcome="${outcome}"} 0`);
       }
     }
   });
@@ -322,6 +316,9 @@ describe('MetricsRegistry.expose()', () => {
       'fixture_duration_ms_bucket{phase="p",le="+Inf"} 1',
       'fixture_duration_ms_sum{phase="p"} 80',
       'fixture_duration_ms_count{phase="p"} 1',
+      '# HELP fixture_gauge Current gauge value by phase',
+      '# TYPE fixture_gauge gauge',
+      'fixture_gauge{phase="p"} 0',
       '',
     ].join('\n');
 

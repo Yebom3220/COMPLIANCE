@@ -18,6 +18,15 @@ export interface BackoffOptions {
    * strategy to derive the next delay. Defaults to `baseMs` when omitted.
    */
   prevDelayMs?: number;
+  /**
+   * Optional hook to extract a server-provided Retry-After delay (in ms) from
+   * an error, e.g. from an HTTP 429/503 `Retry-After` header. When it returns a
+   * finite non-negative number, the larger of the computed backoff delay and
+   * this value is used. Returning `undefined`/`null` leaves backoff unchanged.
+   */
+  getRetryAfterMs?: (err: unknown) => number | undefined | null;
+  /** The error that triggered this retry; passed to {@link BackoffOptions.getRetryAfterMs}. */
+  err?: unknown;
 }
 
 export interface RetryWithBackoffOptions extends BackoffOptions {
@@ -39,13 +48,6 @@ export interface RetryWithBackoffOptions extends BackoffOptions {
    * that triggered the retry, and the computed delay in milliseconds.
    */
   onRetry?: (info: { attempt: number; error: unknown; delayMs: number }) => void;
-  /**
-   * Optional hook to extract a server-provided Retry-After delay (in ms) from
-   * an error, e.g. from an HTTP 429/503 `Retry-After` header. When it returns a
-   * finite non-negative number, the larger of the computed backoff delay and
-   * this value is used. Returning `undefined`/`null` leaves backoff unchanged.
-   */
-  getRetryAfterMs?: (err: unknown) => number | undefined | null;
 }
 
 export type RetryOptions = RetryWithBackoffOptions;
@@ -120,6 +122,22 @@ function assertNonNegativeFinite(name: string, value: number): void {
  * ```
  */
 export function computeBackoffDelayMs(attempt: number, options: BackoffOptions = {}): number {
+  const delay = computeJitteredDelayMs(attempt, options);
+  if (options.getRetryAfterMs) {
+    const retryAfterMs = options.getRetryAfterMs(options.err);
+    if (
+      typeof retryAfterMs === 'number' &&
+      Number.isFinite(retryAfterMs) &&
+      retryAfterMs >= 0 &&
+      retryAfterMs > delay
+    ) {
+      return retryAfterMs;
+    }
+  }
+  return delay;
+}
+
+function computeJitteredDelayMs(attempt: number, options: BackoffOptions): number {
   if (!Number.isFinite(attempt) || attempt < 0) {
     throw new RangeError(
       `computeBackoffDelayMs: attempt must be a non-negative finite number, received ${attempt}`,
@@ -225,7 +243,6 @@ export async function retryWithBackoff<T>(
 
   const shouldRetry = options.shouldRetry ?? (() => true);
   const sleepFn = options.sleepFn ?? ((ms: number) => defaultSleep(ms, options.signal));
-  const getRetryAfterMs = options.getRetryAfterMs;
   const isDecorrelated = options.jitterStrategy === 'decorrelated';
   let prevDelayMs = options.prevDelayMs;
 
@@ -244,18 +261,7 @@ export async function retryWithBackoff<T>(
         throw err;
       }
 
-      let delay = computeBackoffDelayMs(attempt, { ...options, prevDelayMs });
-      if (getRetryAfterMs) {
-        const retryAfterMs = getRetryAfterMs(err);
-        if (
-          typeof retryAfterMs === 'number' &&
-          Number.isFinite(retryAfterMs) &&
-          retryAfterMs >= 0 &&
-          retryAfterMs > delay
-        ) {
-          delay = retryAfterMs;
-        }
-      }
+      const delay = computeBackoffDelayMs(attempt, { ...options, prevDelayMs, err });
       if (maxElapsedMs !== undefined && elapsedMs + delay > maxElapsedMs) {
         throw err;
       }
@@ -270,4 +276,23 @@ export async function retryWithBackoff<T>(
   }
 
   throw new Error(`retryWithBackoff: failed after ${maxAttempts} attempts`);
+}
+
+export interface WithRetryOptions extends Omit<RetryWithBackoffOptions, 'maxAttempts'> {
+  /** Number of retries after the first attempt. Defaults to 2 (3 attempts total). */
+  retries?: number;
+}
+
+/**
+ * Convenience wrapper over {@link retryWithBackoff} that takes a retry count
+ * instead of a total attempt count.
+ *
+ * @example
+ * ```ts
+ * const data = await withRetry(() => fetchJson(url), { retries: 3 });
+ * ```
+ */
+export function withRetry<T>(fn: () => Promise<T>, options: WithRetryOptions = {}): Promise<T> {
+  const { retries = 2, ...rest } = options;
+  return retryWithBackoff(fn, { ...rest, maxAttempts: retries + 1 });
 }

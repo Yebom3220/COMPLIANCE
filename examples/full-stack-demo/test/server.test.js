@@ -45,7 +45,7 @@ describe('GET /auth', () => {
 
   it('issues a challenge for a syntactically valid G-address', async () => {
     // Use a real-looking public key (no live network needed — generateChallenge is pure)
-    const address = 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGFNLR7RFQBH6KUBTDMOPEK';
+    const address = 'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57';
     const res = await request(app).get(`/auth?account=${address}`);
     // May be 200 or 400 depending on SDK validation of account length/checksum;
     // the important thing is the server doesn't crash with a 500.
@@ -61,9 +61,7 @@ describe('POST /auth', () => {
   });
 
   it('returns 401 for an invalid token', async () => {
-    const res = await request(app)
-      .post('/auth')
-      .send({ transaction: 'not-a-real-xdr' });
+    const res = await request(app).post('/auth').send({ transaction: 'not-a-real-xdr' });
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('unauthorized');
   });
@@ -74,16 +72,12 @@ describe('POST /auth/revoke + POST /auth', () => {
     const fakeToken = 'REVOKE-TOKEN-XDR-FIXTURE';
 
     // Revoke it
-    const revokeRes = await request(app)
-      .post('/auth/revoke')
-      .send({ transaction: fakeToken });
+    const revokeRes = await request(app).post('/auth/revoke').send({ transaction: fakeToken });
     expect(revokeRes.status).toBe(200);
     expect(revokeRes.body.revoked).toBe(true);
 
     // Now try to verify it — should short-circuit to revoked
-    const authRes = await request(app)
-      .post('/auth')
-      .send({ transaction: fakeToken });
+    const authRes = await request(app).post('/auth').send({ transaction: fakeToken });
     expect(authRes.status).toBe(401);
     expect(authRes.body.error).toBe('token_revoked');
   });
@@ -96,7 +90,9 @@ describe('GET /sanctions/check', () => {
   });
 
   it('returns flagged: false for an un-flagged address', async () => {
-    const res = await request(app).get('/sanctions/check?address=GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGFNLR7RFQBH6KUBTDMOPEK');
+    const res = await request(app).get(
+      '/sanctions/check?address=GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57',
+    );
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('flagged');
     expect(res.body.flagged).toBe(false);
@@ -104,7 +100,7 @@ describe('GET /sanctions/check', () => {
 
   it('returns flagged: true for a known mock-flagged address', async () => {
     // This address is in MockSanctionsProvider.MOCK_FLAGGED_ADDRESSES
-    const flaggedAddress = 'GHBRPOIGF3CBFNOBM2O4RAK3VRJNVGFYGWWQC5HYFSXMECOSFOGYR5XK';
+    const flaggedAddress = 'GCDVWDVSFNX43HOAIMRLPHJAQMPRRDZGRUE6DM6IFSV35BBNMGEZ662M';
     const res = await request(app).get(`/sanctions/check?address=${flaggedAddress}`);
     expect(res.status).toBe(200);
     expect(res.body.flagged).toBe(true);
@@ -119,12 +115,10 @@ describe('POST /sanctions/sync', () => {
 
   it('runs a dry-run sync and returns expected shape', async () => {
     const addresses = [
-      'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGFNLR7RFQBH6KUBTDMOPEK',
-      'GHBRPOIGF3CBFNOBM2O4RAK3VRJNVGFYGWWQC5HYFSXMECOSFOGYR5XK',
+      'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57',
+      'GCDVWDVSFNX43HOAIMRLPHJAQMPRRDZGRUE6DM6IFSV35BBNMGEZ662M',
     ];
-    const res = await request(app)
-      .post('/sanctions/sync')
-      .send({ addresses, dryRun: true });
+    const res = await request(app).post('/sanctions/sync').send({ addresses, dryRun: true });
 
     expect(res.status).toBe(200);
     expect(res.body.checked).toBe(2);
@@ -132,7 +126,7 @@ describe('POST /sanctions/sync', () => {
     expect(res.body.dryRun).toBe(true);
     expect(typeof res.body.durationMs).toBe('number');
     // The known mock-flagged address should appear in flagged
-    expect(res.body.flagged).toContain('GHBRPOIGF3CBFNOBM2O4RAK3VRJNVGFYGWWQC5HYFSXMECOSFOGYR5XK');
+    expect(res.body.flagged).toContain('GCDVWDVSFNX43HOAIMRLPHJAQMPRRDZGRUE6DM6IFSV35BBNMGEZ662M');
   });
 });
 
@@ -155,7 +149,9 @@ describe('POST /admin/listener/* authentication', () => {
 
   it('passes the auth gate with the correct token', async () => {
     process.env.ADMIN_TOKEN = 'secret-admin-token';
-    const res = await request(app).post('/admin/listener/stop').set('X-Admin-Token', 'secret-admin-token');
+    const res = await request(app)
+      .post('/admin/listener/stop')
+      .set('X-Admin-Token', 'secret-admin-token');
     expect(res.body.error).not.toBe('unauthorized');
     expect(res.body.error).not.toBe('admin_disabled');
   });
@@ -181,8 +177,8 @@ describe('ProviderRegistry', () => {
 });
 
 describe('End-to-end compliance flow', () => {
-  const VALID_ADDRESS = 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGFNLR7RFQBH6KUBTDMOPEK';
-  const FLAGGED_ADDRESS = 'GHBRPOIGF3CBFNOBM2O4RAK3VRJNVGFYGWWQC5HYFSXMECOSFOGYR5XK';
+  const VALID_ADDRESS = 'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57';
+  const FLAGGED_ADDRESS = 'GCDVWDVSFNX43HOAIMRLPHJAQMPRRDZGRUE6DM6IFSV35BBNMGEZ662M';
 
   it('runs SEP-10 login -> sanctions sync -> denylist-checked payment -> listener notification', async () => {
     // 1. SEP-10 login: request a challenge for the payer address.

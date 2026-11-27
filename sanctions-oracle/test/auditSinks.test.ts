@@ -19,7 +19,11 @@ describe('S3 audit sink', () => {
   it('writes each event as a JSON object with bucket, key prefix and content type', async () => {
     const send = jest.fn().mockResolvedValue({});
     const client: S3PutObjectClient = { send };
-    const logger = createS3AuditLogger({ bucket: 'audit-bucket', prefix: '/audit/sanctions/', client });
+    const logger = createS3AuditLogger({
+      bucket: 'audit-bucket',
+      prefix: '/audit/sanctions/',
+      client,
+    });
 
     await logger(entry);
 

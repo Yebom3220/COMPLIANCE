@@ -144,8 +144,12 @@ expectNotAssignable<TracerProvider>({ getTracer: () => undefined });
 // ---------------------------------------------------------------------------
 
 declare const sampler: Sampler;
-expectType<SamplingResult>(sampler.shouldSample(ROOT_CONTEXT, 'traceId', 'name', SpanKind.INTERNAL, {}, []));
-expectType<SamplingResult>(sampler.shouldSample(ROOT_CONTEXT, 'traceId', 'name', SpanKind.INTERNAL, {}, [], []));
+expectType<SamplingResult>(
+  sampler.shouldSample(ROOT_CONTEXT, 'traceId', 'name', SpanKind.INTERNAL, {}, []),
+);
+expectType<SamplingResult>(
+  sampler.shouldSample(ROOT_CONTEXT, 'traceId', 'name', SpanKind.INTERNAL, {}, [], []),
+);
 
 expectType<SamplingDecision>(SamplingDecision.NOT_RECORD);
 expectType<SamplingDecision>(SamplingDecision.RECORD);

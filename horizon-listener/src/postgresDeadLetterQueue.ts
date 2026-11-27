@@ -115,10 +115,9 @@ export class PostgresDeadLetterQueue implements DeadLetterQueue {
 
   async remove(eventId: string): Promise<boolean> {
     await this.initialize();
-    const result = await this.client.query(
-      `DELETE FROM ${this.table} WHERE event_id = $1`,
-      [eventId],
-    );
+    const result = await this.client.query(`DELETE FROM ${this.table} WHERE event_id = $1`, [
+      eventId,
+    ]);
     this.recordSize();
     return (result as { rowCount?: number }).rowCount !== 0;
   }

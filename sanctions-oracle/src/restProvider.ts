@@ -36,7 +36,6 @@ import type { SanctionsProvider } from './SanctionsProvider';
 import { normalizeStellarAddress } from '@compliance-adapters/shared';
 import { NoopTracer, type AnyTracer, type TracingContext } from './tracing';
 import type { ProviderCache } from './providerCache';
-import type { ProviderCache } from './providerCache';
 
 /** Shape returned by the hypothetical watchlist REST API. */
 interface SanctionsApiResponse {
@@ -76,6 +75,8 @@ export interface RestSanctionsProviderOptions {
    * stale and re-fetched unconditionally.  Defaults to 24 hours.
    */
   cacheTtlMs?: number;
+  /** Set to `false` to bypass `cache` entirely (no reads or writes). Defaults to `true`. */
+  cacheEnabled?: boolean;
 }
 
 /**
@@ -120,7 +121,7 @@ export class RestSanctionsProvider implements SanctionsProvider {
     this.tracer = options.tracer ?? new NoopTracer();
     this.parentContext = options.parentContext;
     this.propagateTraceContext = options.propagateTraceContext !== false;
-    this.cache = options.cache;
+    this.cache = options.cacheEnabled === false ? undefined : options.cache;
     this.cacheTtlMs = options.cacheTtlMs ?? 24 * 60 * 60 * 1_000;
   }
 
@@ -171,8 +172,9 @@ export class RestSanctionsProvider implements SanctionsProvider {
     // Look up a cached entry for this address.  When present and within TTL,
     // send conditional request headers so the provider can answer 304.
     const cacheKey = `rest:${this.apiBaseUrl}:${address}`;
-    const cached = this.cache ? await this.cache.get(cacheKey) : undefined;
-    const cacheFresh = cached !== undefined && Date.now() - cached.storedAt < this.cacheTtlMs;
+    const cached = this.cache ? ((await this.cache.get(cacheKey)) ?? undefined) : undefined;
+    const cacheFresh =
+      cached !== undefined && Date.now() - (cached.storedAt ?? 0) < this.cacheTtlMs;
     if (cacheFresh && cached) {
       if (cached.etag) headers['If-None-Match'] = cached.etag;
       if (cached.lastModified) headers['If-Modified-Since'] = cached.lastModified;

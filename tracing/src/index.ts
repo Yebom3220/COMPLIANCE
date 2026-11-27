@@ -109,9 +109,7 @@ export function setActiveSpan(span: Span | TracingContext | undefined): void {
 /** Run `callback` with a live span (or bare context) active. */
 export function withActiveSpan<T>(span: Span | TracingContext, callback: () => T): T {
   const context: TracingContext =
-    'traceId' in span && 'spanId' in span
-      ? { traceId: span.traceId, spanId: span.spanId }
-      : span;
+    'traceId' in span && 'spanId' in span ? { traceId: span.traceId, spanId: span.spanId } : span;
   return withActiveSpanContext(context, callback);
 }
 
@@ -330,7 +328,10 @@ export class DefaultTracer implements Tracer {
   private shuttingDown = false;
 
   constructor(options: TracingOptions = {}) {
-    if (options.sampleRate !== undefined && (options.sampleRate < 0 || options.sampleRate > 1 || Number.isNaN(options.sampleRate))) {
+    if (
+      options.sampleRate !== undefined &&
+      (options.sampleRate < 0 || options.sampleRate > 1 || Number.isNaN(options.sampleRate))
+    ) {
       throw new Error(`tracing: sampleRate must be in [0, 1], got ${options.sampleRate}`);
     }
     this.options = {
@@ -587,7 +588,11 @@ class OtelTracerAdapter implements Tracer {
   }
 
   injectContext(context: TracingContext): string {
-    return `00-${context.traceId}-${context.spanId}-01`;
+    return `00-${context.traceId}-${context.spanId}-${context.sampled === false ? '00' : '01'}`;
+  }
+
+  injectTraceState(context: TracingContext): string | undefined {
+    return normalizeTraceState(context.traceState);
   }
 
   async shutdown(): Promise<void> {}

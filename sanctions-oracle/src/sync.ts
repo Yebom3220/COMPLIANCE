@@ -18,7 +18,7 @@ import { isValidScreeningAddress, normalizeStellarAddress } from '@compliance-ad
 import { type Logger, noopLogger, consoleLogger } from '@compliance-adapters/logger';
 export type { Logger } from '@compliance-adapters/logger';
 import { SanctionsProvider, CheckResult } from './SanctionsProvider';
-import { SyncCheckpointStore } from './checkpoint';
+import { type CheckpointStore, type SyncCheckpointStore, FileCheckpointStore } from './checkpoint';
 import { MockSanctionsProvider } from './mockProvider';
 import { CsvSanctionsProvider } from './csvProvider';
 import { RateLimitedSanctionsProvider } from './rateLimitedProvider';
@@ -26,11 +26,7 @@ import { type AnyTracer, NoopTracer } from './tracing';
 import { type AnyMetricsRegistry, NoopMetricsRegistry } from './metrics';
 import { withRetry, RetryOptions } from './retry';
 import { createJsonlAuditLogger } from './auditLog';
-import {
-  combineAuditLoggers,
-  createS3AuditLogger,
-  createGcsAuditLogger,
-} from './auditSinks';
+import { combineAuditLoggers, createS3AuditLogger, createGcsAuditLogger } from './auditSinks';
 import { type Signer, toSigner, signTransaction } from './signer';
 import { computeBackoffDelayMs, BackoffOptions } from '@compliance-adapters/backoff';
 import { parseDuration, runScheduler } from './scheduler';
@@ -861,7 +857,10 @@ async function syncSanctionsToDenylistInner(options: SyncOptions): Promise<SyncR
     for (const { address, source } of pendingAdds) {
       pendingWrites.push(address);
       plannedAdds.push({ address, source });
-      safeLogger.info('sanctions-oracle: [dry-run] would call add_to_denylist', { address, source });
+      safeLogger.info('sanctions-oracle: [dry-run] would call add_to_denylist', {
+        address,
+        source,
+      });
     }
     if (feeEstimator) {
       feeEstimate = await estimateDryRunFee(pendingWrites, feeEstimator);
@@ -912,10 +911,18 @@ async function syncSanctionsToDenylistInner(options: SyncOptions): Promise<SyncR
         metrics.counter.inc('denylist_write', 'failure');
         metrics.histogram.observe('denylist_write', durationMs);
         span.end('error', err instanceof Error ? err : new Error(String(err)));
-        if (written.length > 0) {
-          continue;
-        }
-        throw err;
+        // If nothing has been written yet the writer is likely misconfigured
+        // (bad key, wrong contract) — abort instead of failing every address.
+        if (written.length === 0) throw err;
+        // Otherwise record the failure and keep going. The address is not
+        // checkpointed, so a resumed run retries exactly the failed writes
+        // (issue #598); it must never be dropped silently.
+        failed.push(address);
+        failedWithReasons.push({
+          address,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        safeLogger.error('sanctions-oracle: denylist write failed', { address });
       }
     }
   }
@@ -1310,12 +1317,14 @@ export interface CliArgs {
 }
 
 /** Logger that writes every level to stderr, keeping stdout clean for `--json`. */
+/* eslint-disable no-console -- the CLI's logger intentionally writes to stderr */
 const stderrLogger: Logger = {
   debug: (...args: unknown[]) => console.error(...args),
   info: (...args: unknown[]) => console.error(...args),
   warn: (...args: unknown[]) => console.error(...args),
   error: (...args: unknown[]) => console.error(...args),
 };
+/* eslint-enable no-console */
 
 /**
  * Returns a copy of `args` safe for logging, with `secretKey` masked.
@@ -1653,7 +1662,9 @@ async function runCliOnce(argv?: string[]): Promise<void> {
           }
           continue;
         }
-        throw new Error('Denylist snapshot entries must be strings or { address, addedAt } objects');
+        throw new Error(
+          'Denylist snapshot entries must be strings or { address, addedAt } objects',
+        );
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1722,9 +1733,7 @@ async function runCliOnce(argv?: string[]): Promise<void> {
     });
     if (args.plan && result.plan) {
       const { adds, removes } = result.plan;
-      logger.info(
-        `sanctions-oracle: plan: ${adds.length} add(s), ${removes.length} remove(s)`,
-      );
+      logger.info(`sanctions-oracle: plan: ${adds.length} add(s), ${removes.length} remove(s)`);
       for (const { address, source } of adds) {
         logger.info(`PLAN ADD ${address} ${source}`);
       }
@@ -1762,9 +1771,7 @@ async function runCliOnce(argv?: string[]): Promise<void> {
   }
 
   // Checkpoints only apply to live syncs; a dry run never marks addresses done.
-  const checkpoint = args.checkpointPath
-    ? new FileCheckpointStore(args.checkpointPath, logger)
-    : undefined;
+  const checkpoint = args.checkpointPath ? new FileCheckpointStore(args.checkpointPath) : undefined;
 
   const auditLoggers: AuditLogger[] = [];
   if (args.auditLogPath) auditLoggers.push(createJsonlAuditLogger(args.auditLogPath));
@@ -1779,9 +1786,7 @@ async function runCliOnce(argv?: string[]): Promise<void> {
   const auditLogger = auditLoggers.length > 0 ? combineAuditLoggers(...auditLoggers) : undefined;
   // Persistent provider-result cache, stored alongside the checkpoint store.
   // --no-cache bypasses both reads and writes.
-  const cache = args.noCache
-    ? undefined
-    : new ProviderResultCache(args.cacheTtlMs ?? 3600000);
+  const cache = args.noCache ? undefined : new ProviderResultCache(args.cacheTtlMs ?? 3600000);
 
   const writer = createRpcDenylistWriter({
     rpcUrl: args.rpcUrl,

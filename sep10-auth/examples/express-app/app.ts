@@ -52,11 +52,14 @@ export function createApp(options: ExampleAppOptions = {}): ExampleApp {
   app.use(express.json());
 
   // Step 1: client requests a challenge transaction for its address to sign.
-  app.get('/challenge', (req, res) => {
-    const clientAddress = req.query.address;
+  // Served at the SEP-10 standard `GET /auth?account=` and at the legacy
+  // `GET /challenge?address=`; errors name whichever parameter was used.
+  const challengeHandler: express.RequestHandler = (req, res) => {
+    const param = req.path === '/auth' ? 'account' : 'address';
+    const clientAddress = req.query[param];
 
     if (typeof clientAddress !== 'string' || !clientAddress) {
-      res.status(400).json({ error: 'missing required "address" query parameter' });
+      res.status(400).json({ error: `missing required "${param}" query parameter` });
       return;
     }
 
@@ -87,9 +90,11 @@ export function createApp(options: ExampleAppOptions = {}): ExampleApp {
         network_passphrase: challenge.networkPassphrase,
       });
     } catch {
-      res.status(400).json({ error: 'invalid "address" query parameter' });
+      res.status(400).json({ error: `invalid "${param}" query parameter` });
     }
-  });
+  };
+  app.get('/auth', challengeHandler);
+  app.get('/challenge', challengeHandler);
 
   // Step 2: the client signs the challenge with its own wallet and sends the signed
   // XDR back as a bearer token on any protected route.

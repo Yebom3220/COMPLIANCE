@@ -4,8 +4,12 @@
   "title": "Horizon Listener Webhook Payload (v1)",
   "description": "Webhook payload schema for WEBHOOK_SCHEMA_VERSION = \"v1\". Supports both a single-event body `{ event }` and a batched body `{ events }`.",
   "oneOf": [
-    { "$ref": "#/definitions/singleEventBody" },
-    { "$ref": "#/definitions/batchedEventsBody" }
+    {
+      "$ref": "#/definitions/singleEventBody"
+    },
+    {
+      "$ref": "#/definitions/batchedEventsBody"
+    }
   ],
   "definitions": {
     "rawContractEvent": {
@@ -30,11 +34,12 @@
         "topic": {
           "type": "array",
           "description": "Ordered list of topic segments (typically base64-encoded XDR values).",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "value": {
-          "type": "string",
-          "description": "Base64-encoded XDR value of the event body."
+          "description": "Event body: the raw ScVal (base64 XDR when serialized) or, with `decode: 'native'`, its JSON-safe native form."
         }
       }
     },
@@ -44,7 +49,9 @@
       "additionalProperties": false,
       "required": ["event"],
       "properties": {
-        "event": { "$ref": "#/definitions/rawContractEvent" }
+        "event": {
+          "$ref": "#/definitions/rawContractEvent"
+        }
       }
     },
     "batchedEventsBody": {
@@ -56,7 +63,9 @@
         "events": {
           "type": "array",
           "description": "List of contract events included in this batch.",
-          "items": { "$ref": "#/definitions/rawContractEvent" }
+          "items": {
+            "$ref": "#/definitions/rawContractEvent"
+          }
         }
       }
     }

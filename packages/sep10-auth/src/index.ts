@@ -1,6 +1,6 @@
-import { Router, Request, Response, NextFunction } from "express";
-import { Keypair, TransactionBuilder, Networks, WebAuth } from "@stellar/stellar-sdk";
-import { randomBytes } from "crypto";
+import { Router, Request, Response, NextFunction } from 'express';
+import { Keypair, TransactionBuilder, Networks, WebAuth } from '@stellar/stellar-sdk';
+import { randomBytes } from 'crypto';
 
 export interface Sep10Config {
   serverKeypair: Keypair;
@@ -11,7 +11,7 @@ export interface Sep10Config {
   auditLogger?: AuditLogger;
 }
 
-export type AuditEventType = "challenge" | "verify" | "revoke";
+export type AuditEventType = 'challenge' | 'verify' | 'revoke';
 
 export interface AuditEvent {
   event: AuditEventType;
@@ -39,7 +39,7 @@ const DEFAULT_CHALLENGE_EXPIRES_IN = 300;
  */
 export function redactAddress(address: string | undefined): string | undefined {
   if (!address) return undefined;
-  if (address.length <= 8) return "***";
+  if (address.length <= 8) return '***';
   return `${address.slice(0, 4)}...${address.slice(-4)}`;
 }
 
@@ -77,11 +77,16 @@ export function createSep10Service(config: Sep10Config): Sep10Service {
 
   async function challenge(req: Request, res: Response): Promise<void> {
     const account = (req.query.account as string) || (req.body && req.body.account);
-    const clientDomain = (req.query.client_domain as string) || (req.body && req.body.client_domain);
+    const clientDomain =
+      (req.query.client_domain as string) || (req.body && req.body.client_domain);
 
     if (!account) {
-      emitAudit(auditLogger, "challenge", { clientDomain, success: false, reason: "missing_account" });
-      res.status(400).json({ error: "account is required" });
+      emitAudit(auditLogger, 'challenge', {
+        clientDomain,
+        success: false,
+        reason: 'missing_account',
+      });
+      res.status(400).json({ error: 'account is required' });
       return;
     }
 
@@ -94,16 +99,16 @@ export function createSep10Service(config: Sep10Config): Sep10Service {
         networkPassphrase,
         webAuthDomain,
       );
-      emitAudit(auditLogger, "challenge", { account, clientDomain, success: true });
+      emitAudit(auditLogger, 'challenge', { account, clientDomain, success: true });
       res.json({ transaction: challenge, network_passphrase: networkPassphrase });
     } catch (err) {
-      emitAudit(auditLogger, "challenge", {
+      emitAudit(auditLogger, 'challenge', {
         account,
         clientDomain,
         success: false,
-        reason: err instanceof Error ? err.message : "challenge_failed",
+        reason: err instanceof Error ? err.message : 'challenge_failed',
       });
-      res.status(400).json({ error: "unable to build challenge" });
+      res.status(400).json({ error: 'unable to build challenge' });
     }
   }
 
@@ -112,8 +117,12 @@ export function createSep10Service(config: Sep10Config): Sep10Service {
     const clientDomain = req.body && req.body.client_domain;
 
     if (!transaction) {
-      emitAudit(auditLogger, "verify", { clientDomain, success: false, reason: "missing_transaction" });
-      res.status(400).json({ error: "transaction is required" });
+      emitAudit(auditLogger, 'verify', {
+        clientDomain,
+        success: false,
+        reason: 'missing_transaction',
+      });
+      res.status(400).json({ error: 'transaction is required' });
       return;
     }
 
@@ -127,32 +136,33 @@ export function createSep10Service(config: Sep10Config): Sep10Service {
         webAuthDomain,
       );
       account = result.clientAccountID;
-      const token = randomBytes(32).toString("hex");
-      emitAudit(auditLogger, "verify", { account, clientDomain, success: true });
+      const token = randomBytes(32).toString('hex');
+      emitAudit(auditLogger, 'verify', { account, clientDomain, success: true });
       res.json({ token });
     } catch (err) {
-      emitAudit(auditLogger, "verify", {
+      emitAudit(auditLogger, 'verify', {
         account,
         clientDomain,
         success: false,
-        reason: err instanceof Error ? err.message : "verify_failed",
+        reason: err instanceof Error ? err.message : 'verify_failed',
       });
-      res.status(400).json({ error: "unable to verify challenge" });
+      res.status(400).json({ error: 'unable to verify challenge' });
     }
   }
 
   async function revoke(req: Request, res: Response): Promise<void> {
     const account = (req.body && req.body.account) || (req.query.account as string);
-    const clientDomain = (req.body && req.body.client_domain) || (req.query.client_domain as string);
+    const clientDomain =
+      (req.body && req.body.client_domain) || (req.query.client_domain as string);
 
-    emitAudit(auditLogger, "revoke", { account, clientDomain, success: true });
+    emitAudit(auditLogger, 'revoke', { account, clientDomain, success: true });
     res.json({ revoked: true });
   }
 
-  router.get("/challenge", challenge);
-  router.post("/challenge", challenge);
-  router.post("/verify", verify);
-  router.post("/revoke", revoke);
+  router.get('/challenge', challenge);
+  router.post('/challenge', challenge);
+  router.post('/verify', verify);
+  router.post('/revoke', revoke);
 
   return { router, challenge, verify, revoke };
 }

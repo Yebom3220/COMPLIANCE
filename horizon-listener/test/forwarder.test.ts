@@ -72,7 +72,10 @@ describe('KafkaForwarder (#1005)', () => {
 
   it('disconnects the producer on stop', async () => {
     const disconnect = jest.fn().mockResolvedValue(undefined);
-    const forwarder = new KafkaForwarder({ topic: 'events', producer: { send: jest.fn(), disconnect } });
+    const forwarder = new KafkaForwarder({
+      topic: 'events',
+      producer: { send: jest.fn(), disconnect },
+    });
     await forwarder.stop();
     expect(disconnect).toHaveBeenCalledTimes(1);
   });

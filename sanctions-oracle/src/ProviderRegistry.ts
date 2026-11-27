@@ -4,10 +4,7 @@
  */
 
 import { SanctionsProvider, CheckResult } from './SanctionsProvider';
-import {
-  type AnyMetricsRegistry,
-  NoopMetricsRegistry,
-} from './metrics';
+import { type AnyMetricsRegistry, NoopMetricsRegistry } from './metrics';
 
 export type ConflictResolutionPolicy = 'any-flag-wins' | 'majority-vote' | 'priority-override';
 

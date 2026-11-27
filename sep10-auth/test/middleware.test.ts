@@ -413,7 +413,11 @@ describe('createSep10Middleware', () => {
 
         expect(mockStore.isTokenRevoked).toHaveBeenCalledWith(jti);
         expect(res.status).toHaveBeenCalledWith(401);
-        expect(res.json).toHaveBeenCalledWith({ error: 'unauthorized', code: 'token_revoked', details: { reason: 'token revoked' } });
+        expect(res.json).toHaveBeenCalledWith({
+          error: 'unauthorized',
+          code: 'token_revoked',
+          details: { reason: 'token revoked' },
+        });
         expect(next).not.toHaveBeenCalled();
       });
 
@@ -450,7 +454,11 @@ describe('createSep10Middleware', () => {
 
         await middleware(makeReq('Bearer some-xdr'), res, next);
 
-        expect(res.json).toHaveBeenCalledWith({ error: 'unauthorized', code: 'token_revoked', details: { reason: 'address revoked' } });
+        expect(res.json).toHaveBeenCalledWith({
+          error: 'unauthorized',
+          code: 'token_revoked',
+          details: { reason: 'address revoked' },
+        });
         expect(mockStore.isTokenRevoked).not.toHaveBeenCalled();
       });
 
@@ -477,25 +485,26 @@ describe('createSep10Middleware', () => {
 });
 
 describe('createSep10Middleware - bearer scheme case-insensitivity (RFC 7235)', () => {
-  it.each(['bearer', 'BEARER', 'bEaReR'])('accepts the %s scheme and proceeds to verification', (scheme) => {
-    const middleware = createSep10Middleware(options);
-    const res = makeRes();
-    const next = jest.fn() as unknown as NextFunction;
+  it.each(['bearer', 'BEARER', 'bEaReR'])(
+    'accepts the %s scheme and proceeds to verification',
+    async (scheme) => {
+      const middleware = createSep10Middleware(options);
+      const res = makeRes();
+      const next = jest.fn() as unknown as NextFunction;
 
-    middleware(makeReq(`${scheme} not-a-real-xdr`), res, next);
+      await middleware(makeReq(`${scheme} not-a-real-xdr`), res, next);
 
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).not.toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'missing bearer token' }),
-    );
-  });
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).not.toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'missing bearer token' }),
+      );
+    },
+  );
 });
 
 describe('createSep10Middleware - domain format validation', () => {
   it.each(['https://example.com', 'example.com/'])('rejects homeDomains %p', (bad) => {
-    expect(() => createSep10Middleware({ ...options, homeDomains: bad })).toThrow(
-      /bare domain/,
-    );
+    expect(() => createSep10Middleware({ ...options, homeDomains: bad })).toThrow(/bare domain/);
   });
 
   it('rejects a non-bare webAuthDomain', () => {
@@ -511,15 +520,15 @@ describe('createSep10Middleware - domain format validation', () => {
 
 describe('createSep10Middleware - construction-time option validation (#39)', () => {
   it('throws immediately for an invalid serverAccountId', () => {
-    expect(() =>
-      createSep10Middleware({ ...options, serverAccountId: 'not-a-valid-key' }),
-    ).toThrow(/serverAccountId/);
+    expect(() => createSep10Middleware({ ...options, serverAccountId: 'not-a-valid-key' })).toThrow(
+      /serverAccountId/,
+    );
   });
 
   it('throws immediately for an empty serverAccountId string', () => {
-    expect(() =>
-      createSep10Middleware({ ...options, serverAccountId: '' }),
-    ).toThrow(/serverAccountId/);
+    expect(() => createSep10Middleware({ ...options, serverAccountId: '' })).toThrow(
+      /serverAccountId/,
+    );
   });
 
   it('throws immediately when homeDomains is an empty array', () => {
@@ -529,9 +538,9 @@ describe('createSep10Middleware - construction-time option validation (#39)', ()
   });
 
   it('throws immediately when homeDomains contains an empty string', () => {
-    expect(() =>
-      createSep10Middleware({ ...options, homeDomains: ['example.com', ''] }),
-    ).toThrow(/homeDomains/);
+    expect(() => createSep10Middleware({ ...options, homeDomains: ['example.com', ''] })).toThrow(
+      /homeDomains/,
+    );
   });
 
   it('throws immediately when webAuthDomain is an empty array', () => {
@@ -541,9 +550,9 @@ describe('createSep10Middleware - construction-time option validation (#39)', ()
   });
 
   it('throws immediately when webAuthDomain contains an empty string', () => {
-    expect(() =>
-      createSep10Middleware({ ...options, webAuthDomain: ['example.com', ''] }),
-    ).toThrow(/webAuthDomain/);
+    expect(() => createSep10Middleware({ ...options, webAuthDomain: ['example.com', ''] })).toThrow(
+      /webAuthDomain/,
+    );
   });
 
   it('does NOT throw for valid options (happy path)', () => {
@@ -592,7 +601,11 @@ describe('createSep10Middleware - custom token extractor (#772)', () => {
       .mockResolvedValue({ valid: true, address: 'GCLIENT' });
     const next = jest.fn();
 
-    await createSep10Middleware(options)(makeReq('Bearer abc'), makeRes(), next as unknown as NextFunction);
+    await createSep10Middleware(options)(
+      makeReq('Bearer abc'),
+      makeRes(),
+      next as unknown as NextFunction,
+    );
 
     expect(spy).toHaveBeenCalledWith('abc', expect.anything());
     spy.mockRestore();

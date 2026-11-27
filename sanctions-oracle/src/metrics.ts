@@ -22,7 +22,11 @@ import {
   type PhaseMetricsRegistryOptions,
 } from '@compliance-adapters/metrics';
 
-export { DEFAULT_HISTOGRAM_BUCKETS, metricsHandler, OtlpMetricsExporter } from '@compliance-adapters/metrics';
+export {
+  DEFAULT_HISTOGRAM_BUCKETS,
+  metricsHandler,
+  OtlpMetricsExporter,
+} from '@compliance-adapters/metrics';
 export type { Counter, Histogram, Outcome };
 
 export type SanctionsPhase = 'address_check' | 'denylist_write';

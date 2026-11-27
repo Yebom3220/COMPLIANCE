@@ -76,13 +76,20 @@ describe('large sync approval threshold', () => {
     const originalExitCode = process.exitCode;
     try {
       await runCli([
-        '--addresses', addressesPath,
-        '--csv', csvPath,
-        '--contract-id', StrKey.encodeContract(Buffer.alloc(32, 1)),
-        '--rpc-url', 'http://localhost:8000',
-        '--network-passphrase', 'Test SDF Network ; September 2015',
-        '--secret-key', Keypair.random().secret(),
-        '--approval-threshold', '1',
+        '--addresses',
+        addressesPath,
+        '--csv',
+        csvPath,
+        '--contract-id',
+        StrKey.encodeContract(Buffer.alloc(32, 1)),
+        '--rpc-url',
+        'http://localhost:8000',
+        '--network-passphrase',
+        'Test SDF Network ; September 2015',
+        '--secret-key',
+        Keypair.random().secret(),
+        '--approval-threshold',
+        '1',
       ]);
       expect(process.exitCode).toBe(EXIT_CODE_APPROVAL_REQUIRED);
       const payload = JSON.parse(logSpy.mock.calls[logSpy.mock.calls.length - 1][0] as string);

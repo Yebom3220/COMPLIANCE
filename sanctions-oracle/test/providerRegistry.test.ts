@@ -352,11 +352,12 @@ describe('ProviderRegistry', () => {
       const registry = new ProviderRegistry({ policy: 'any-flag-wins' });
       registry.register('custom-provider', singleProvider);
 
-      // Both should produce the same result
+      // Same verdict; the registry prefixes the source with the provider name.
       const singleResult = await singleProvider.checkAddress(ADDRESS);
       const registryResult = await registry.checkAddress(ADDRESS);
 
-      expect(singleResult).toEqual(registryResult);
+      expect(registryResult.flagged).toBe(singleResult.flagged);
+      expect(registryResult.source).toBe(`custom-provider:${singleResult.source}`);
     });
 
     it('allows wrapping an existing provider in RateLimitedSanctionsProvider', async () => {
@@ -423,12 +424,13 @@ describe('ProviderRegistry', () => {
       expect(anyFlagResult.flagged).toBe(true); // any-flag-wins: 1 flag → flag
 
       // Later migrate to majority-vote policy
-      const majorityRegistry = new ProviderRegistry({ policy: 'majority-vote' });
+      // A 1-1 split is a tie; ties fail closed unless tieBreak is 'clear'.
+      const majorityRegistry = new ProviderRegistry({ policy: 'majority-vote', tieBreak: 'clear' });
       majorityRegistry.register('a', provider1);
       majorityRegistry.register('b', provider2);
 
       const majorityResult = await majorityRegistry.checkAddress(ADDRESS);
-      expect(majorityResult.flagged).toBe(false); // majority-vote: 1 flag, 1 clear → clear
+      expect(majorityResult.flagged).toBe(false); // majority-vote tie with tieBreak 'clear' → clear
     });
 
     it('supports priority-override policy for gradual trust migration', async () => {

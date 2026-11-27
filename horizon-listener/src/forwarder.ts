@@ -61,7 +61,9 @@ export class KafkaForwarder implements EventForwarder {
   constructor(options: KafkaForwarderOptions) {
     if (!options.topic) throw new Error('horizon-listener: KafkaForwarder requires a `topic`');
     if (!options.producer || typeof options.producer.send !== 'function') {
-      throw new Error('horizon-listener: KafkaForwarder requires a `producer` with a send() method');
+      throw new Error(
+        'horizon-listener: KafkaForwarder requires a `producer` with a send() method',
+      );
     }
     this.topic = options.topic;
     this.producer = options.producer;

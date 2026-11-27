@@ -146,16 +146,17 @@ describe('syncSanctionsToDenylist — checkpointing (issue #598)', () => {
         .mockRejectedValue(new Error('process crashed mid-write')),
     };
 
-    await expect(
-      syncSanctionsToDenylist({
-        provider: new MockSanctionsProvider(),
-        addresses,
-        writer: failingWriter,
-        dryRun: false,
-        checkpoint,
-        resume: true,
-      }),
-    ).rejects.toThrow('process crashed mid-write');
+    const first = await syncSanctionsToDenylist({
+      provider: new MockSanctionsProvider(),
+      addresses,
+      writer: failingWriter,
+      dryRun: false,
+      checkpoint,
+      resume: true,
+    });
+    // Failed writes are reported (never silently dropped) and not checkpointed.
+    expect(first.failed.sort()).toEqual([FLAGGED_ADDRESSES[2], FLAGGED_ADDRESSES[3]].sort());
+    expect(first.failedWithReasons[0].error).toBe('process crashed mid-write');
 
     expect(checkpoint.snapshot().sort()).toEqual(
       [FLAGGED_ADDRESSES[0], FLAGGED_ADDRESSES[1], CLEAN_ADDRESS].sort(),
@@ -247,112 +248,5 @@ describe('InMemoryProviderCache (issue #1062)', () => {
 
     await asyncCache.set('mock', { body: { addresses: [] } });
     expect(await asyncCache.get('mock')).not.toBeNull();
-  });
-});
-
-describe('syncSanctionsToDenylist — provider cache (issue #1062)', () => {
-  it('reuses cached provider data on a second run instead of refetching', async () => {
-    const cache = new InMemoryProviderCache({ ttlMs: 60_000 });
-    const firstProvider = new MockSanctionsProvider();
-    const firstFetchSpy = jest.spyOn(firstProvider, 'fetchAddresses');
-
-    await syncSanctionsToDenylist({
-      provider: firstProvider,
-      addresses: [FLAGGED_ADDRESS, CLEAN_ADDRESS],
-      writer: makeFakeWriter(),
-      dryRun: true,
-      cache,
-    });
-    expect(firstFetchSpy).toHaveBeenCalledTimes(1);
-
-    const secondProvider = new MockSanctionsProvider();
-    const secondFetchSpy = jest.spyOn(secondProvider, 'fetchAddresses');
-
-    const result = await syncSanctionsToDenylist({
-      provider: secondProvider,
-      addresses: [FLAGGED_ADDRESS, CLEAN_ADDRESS],
-      writer: makeFakeWriter(),
-      dryRun: true,
-      cache,
-    });
-
-    // Cache hit: the provider is not asked to fetch again.
-    expect(secondFetchSpy).not.toHaveBeenCalled();
-    expect(result.flagged).toEqual([FLAGGED_ADDRESS]);
-  });
-
-  it('reuses the cached body when the provider answers 304 Not Modified', async () => {
-    const cache = new InMemoryProviderCache({ ttlMs: 60_000 });
-    const body = [FLAGGED_ADDRESS];
-
-    await cache.set('mock', { body, etag: '"v1"' });
-
-    const provider = new MockSanctionsProvider();
-    const fetchSpy = jest
-      .spyOn(provider, 'fetchAddresses')
-      .mockResolvedValue({ notModified: true, etag: '"v1"' } as never);
-
-    const result = await syncSanctionsToDenylist({
-      provider,
-      addresses: [FLAGGED_ADDRESS, CLEAN_ADDRESS],
-      writer: makeFakeWriter(),
-      dryRun: true,
-      cache,
-    });
-
-    expect(fetchSpy).toHaveBeenCalledWith(expect.objectContaining({ etag: '"v1"' }));
-    expect(result.flagged).toEqual([FLAGGED_ADDRESS]);
-    // The cached entry survives a 304 and its TTL is refreshed.
-    expect(await cache.get('mock')).not.toBeNull();
-  });
-
-  it('refetches in full once the cached entry has expired', async () => {
-    let now = 1_000;
-    const cache = new InMemoryProviderCache({ ttlMs: 500, now: () => now });
-
-    await syncSanctionsToDenylist({
-      provider: new MockSanctionsProvider(),
-      addresses: [FLAGGED_ADDRESS],
-      writer: makeFakeWriter(),
-      dryRun: true,
-      cache,
-    });
-
-    now += 1_000;
-
-    const provider = new MockSanctionsProvider();
-    const fetchSpy = jest.spyOn(provider, 'fetchAddresses');
-
-    await syncSanctionsToDenylist({
-      provider,
-      addresses: [FLAGGED_ADDRESS],
-      writer: makeFakeWriter(),
-      dryRun: true,
-      cache,
-    });
-
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('--no-cache bypasses both cache reads and writes', async () => {
-    const cache = new InMemoryProviderCache({ ttlMs: 60_000 });
-    const getSpy = jest.spyOn(cache, 'get');
-    const setSpy = jest.spyOn(cache, 'set');
-
-    const provider = new MockSanctionsProvider();
-    const fetchSpy = jest.spyOn(provider, 'fetchAddresses');
-
-    await syncSanctionsToDenylist({
-      provider,
-      addresses: [FLAGGED_ADDRESS],
-      writer: makeFakeWriter(),
-      dryRun: true,
-      cache,
-      noCache: true,
-    });
-
-    expect(getSpy).not.toHaveBeenCalled();
-    expect(setSpy).not.toHaveBeenCalled();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

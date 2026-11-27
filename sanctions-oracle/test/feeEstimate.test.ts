@@ -18,7 +18,10 @@ describe('dry-run fee estimate summary', () => {
 
     const result = await syncSanctionsToDenylist({
       provider,
-      addresses: [...FLAGGED.slice(0, 3), 'GDNOTPRESENTINANYMOCKWATCHLISTAAAAAAAAAAAAAAAAAAAAAAAAAA'],
+      addresses: [
+        ...FLAGGED.slice(0, 3),
+        'GDNOTPRESENTINANYMOCKWATCHLISTAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      ],
       writer: writer(),
       dryRun: true,
       feeEstimator,

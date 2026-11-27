@@ -1,4 +1,4 @@
-import jwt from "jsonwebtoken";
+import jwt from 'jsonwebtoken';
 
 export interface IssueTokenOptions {
   secret: string;
@@ -49,25 +49,21 @@ export function issueToken(options: IssueTokenOptions): string {
     payload.aud = options.audience;
   }
 
-  return jwt.sign(payload, options.secret, { algorithm: "HS256" });
+  return jwt.sign(payload, options.secret, { algorithm: 'HS256' });
 }
 
-export function verifyToken(
-  token: string,
-  options: VerifyTokenOptions,
-): VerifiedTokenPayload {
-  const clockToleranceSeconds =
-    options.clockToleranceSeconds ?? DEFAULT_CLOCK_TOLERANCE_SECONDS;
+export function verifyToken(token: string, options: VerifyTokenOptions): VerifiedTokenPayload {
+  const clockToleranceSeconds = options.clockToleranceSeconds ?? DEFAULT_CLOCK_TOLERANCE_SECONDS;
 
   const decoded = jwt.verify(token, options.secret, {
-    algorithms: ["HS256"],
+    algorithms: ['HS256'],
     clockTolerance: clockToleranceSeconds,
     ...(options.issuer !== undefined ? { issuer: options.issuer } : {}),
     ...(options.audience !== undefined ? { audience: options.audience } : {}),
   });
 
-  if (typeof decoded === "string") {
-    throw new Error("Invalid token payload");
+  if (typeof decoded === 'string') {
+    throw new Error('Invalid token payload');
   }
 
   return decoded as VerifiedTokenPayload;

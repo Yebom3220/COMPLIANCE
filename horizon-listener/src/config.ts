@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 stellar-compliance-kit
+ * SPDX-License-Identifier: MIT
+ */
+
 export interface ListenerConfig {
   /**
    * Optional Redis lock-based leader election. When enabled, only the replica
@@ -38,9 +43,7 @@ const DEFAULT_RETRY_INTERVAL_MS = 5_000;
  * Returns `null` when leader election is not enabled, preserving the
  * single-replica behavior.
  */
-export function resolveLeaderElection(
-  config: ListenerConfig,
-): ResolvedLeaderElectionConfig | null {
+export function resolveLeaderElection(config: ListenerConfig): ResolvedLeaderElectionConfig | null {
   const leader = config.leaderElection;
   if (!leader || !leader.enabled) {
     return null;

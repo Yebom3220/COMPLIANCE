@@ -40,6 +40,7 @@ export { MockSanctionsProvider, MOCK_FLAGGED_ADDRESSES } from './mockProvider';
  */
 export { CsvSanctionsProvider, parseCsv } from './csvProvider';
 export { OfsiSanctionsProvider, OFSI_SOURCE } from './ofsiProvider';
+export { OpenSanctionsProvider, type OpenSanctionsProviderOptions } from './openSanctionsProvider';
 export type { OfsiSanctionsProviderOptions } from './ofsiProvider';
 export {
   UnSanctionsProvider,
@@ -292,8 +293,5 @@ export { RateLimitedSanctionsProvider, RateLimitOptions } from './rateLimitedPro
  */
 export { RestSanctionsProvider } from './restProvider';
 export type { RestSanctionsProviderOptions } from './restProvider';
-export {
-  isValidContractAddress,
-  isValidScreeningAddress,
-} from '@compliance-adapters/shared';
+export { isValidContractAddress, isValidScreeningAddress } from '@compliance-adapters/shared';
 export type { Logger } from '@compliance-adapters/logger';

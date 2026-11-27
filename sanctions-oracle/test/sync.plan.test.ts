@@ -74,13 +74,18 @@ describe('plan mode', () => {
     const originalExitCode = process.exitCode;
     try {
       await runCli([
-        '--addresses', addressesPath,
-        '--csv', csvPath,
-        '--denylist-snapshot', snapshotPath,
+        '--addresses',
+        addressesPath,
+        '--csv',
+        csvPath,
+        '--denylist-snapshot',
+        snapshotPath,
         '--plan',
         '--json',
       ]);
-      const payload = JSON.parse(logSpy.mock.calls[logSpy.mock.calls.length - 1][0] as string) as SyncResult;
+      const payload = JSON.parse(
+        logSpy.mock.calls[logSpy.mock.calls.length - 1][0] as string,
+      ) as SyncResult;
       expect(payload.plan?.adds).toEqual([{ address: FLAGGED, source: 'ofac-sdn' }]);
       expect(payload.plan?.removes).toHaveLength(1);
       expect(payload.plan?.removes?.[0].address).toBe(CLEARED);

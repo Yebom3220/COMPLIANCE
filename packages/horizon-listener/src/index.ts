@@ -38,10 +38,7 @@ export interface ContractEvent {
  * A filter entry matches exactly when it equals the symbol, or as a prefix
  * when it ends with `*`. An empty/undefined filter forwards everything.
  */
-export function matchesTopicFilter(
-  topics: string[],
-  filter?: string[],
-): boolean {
+export function matchesTopicFilter(topics: string[], filter?: string[]): boolean {
   if (!filter || filter.length === 0) {
     return true;
   }
@@ -58,7 +55,9 @@ export function matchesTopicFilter(
 }
 
 export class HorizonListener extends EventEmitter {
-  private readonly config: Required<Pick<HorizonListenerConfig, 'horizonUrl' | 'contracts' | 'pollIntervalMs'>> &
+  private readonly config: Required<
+    Pick<HorizonListenerConfig, 'horizonUrl' | 'contracts' | 'pollIntervalMs'>
+  > &
     HorizonListenerConfig;
   private server: Server;
   private cursor?: string;
@@ -122,10 +121,7 @@ export class HorizonListener extends EventEmitter {
       res.statusCode = 404;
       res.end();
     });
-    this.healthServer.listen(
-      this.config.healthPort,
-      this.config.healthHost,
-    );
+    this.healthServer.listen(this.config.healthPort, this.config.healthHost);
   }
 
   private stopHealthServer(): void {
@@ -161,11 +157,7 @@ export class HorizonListener extends EventEmitter {
 
   private async fetchEvents(): Promise<void> {
     for (const contractId of this.config.contracts) {
-      const builder = this.server
-        .events()
-        .forContract(contractId)
-        .order('asc')
-        .limit(200);
+      const builder = this.server.events().forContract(contractId).order('asc').limit(200);
       if (this.cursor) {
         builder.cursor(this.cursor);
       }

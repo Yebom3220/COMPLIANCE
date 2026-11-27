@@ -1,14 +1,17 @@
+/**
+ * Copyright (c) 2026 stellar-compliance-kit
+ * SPDX-License-Identifier: MIT
+ */
+
 import { StrKey } from '@stellar/stellar-sdk';
-import {
-  SanctionsProvider,
-  SanctionsProviderOptions,
-  SanctionsCheckResult,
-} from './types';
+import type { SanctionsProvider, CheckResult } from './SanctionsProvider';
+
+type SanctionsCheckResult = CheckResult;
 
 /**
  * Options for the OpenSanctionsProvider.
  */
-export interface OpenSanctionsProviderOptions extends SanctionsProviderOptions {
+export interface OpenSanctionsProviderOptions {
   /**
    * OpenSanctions API key. Falls back to the OPENSANCTIONS_API_KEY env var.
    */
@@ -60,14 +63,14 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 /**
  * Normalizes a Stellar address to its canonical form for comparison.
  */
-export function normalizeStellarAddress(address: string): string {
+function normalizeStellarAddress(address: string): string {
   return address.trim().toUpperCase();
 }
 
 /**
  * Returns true if the given string is a valid Stellar Ed25519 public key.
  */
-export function isValidStellarAddress(address: string): boolean {
+function isValidStellarAddress(address: string): boolean {
   if (!address) {
     return false;
   }
@@ -98,13 +101,10 @@ export class OpenSanctionsProvider implements SanctionsProvider {
   private readonly cache = new Map<string, CacheEntry>();
 
   constructor(options: OpenSanctionsProviderOptions = {}) {
-    this.apiKey =
-      options.apiKey ?? process.env.OPENSANCTIONS_API_KEY ?? undefined;
+    this.apiKey = options.apiKey ?? process.env.OPENSANCTIONS_API_KEY ?? undefined;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.datasets =
-      options.datasets && options.datasets.length > 0
-        ? options.datasets
-        : DEFAULT_DATASETS;
+      options.datasets && options.datasets.length > 0 ? options.datasets : DEFAULT_DATASETS;
     this.cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -113,7 +113,7 @@ export class OpenSanctionsProvider implements SanctionsProvider {
   /**
    * Checks whether the given Stellar address is flagged by OpenSanctions.
    */
-  async check(address: string): Promise<SanctionsCheckResult> {
+  async checkAddress(address: string): Promise<SanctionsCheckResult> {
     if (!isValidStellarAddress(address)) {
       return { flagged: false, source: 'opensanctions:invalid-address' };
     }
@@ -182,18 +182,14 @@ export class OpenSanctionsProvider implements SanctionsProvider {
       });
     } catch (err) {
       throw new Error(
-        `OpenSanctions request failed: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
+        `OpenSanctions request failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
       clearTimeout(timeout);
     }
 
     if (!response.ok) {
-      throw new Error(
-        `OpenSanctions request failed with status ${response.status}`,
-      );
+      throw new Error(`OpenSanctions request failed with status ${response.status}`);
     }
 
     const body = (await response.json()) as OpenSanctionsSearchResponse;
@@ -225,10 +221,7 @@ export class OpenSanctionsProvider implements SanctionsProvider {
    * Determines whether an OpenSanctions entity references the given Stellar
    * address. Only valid Stellar addresses are considered matches.
    */
-  private entityMatchesAddress(
-    entity: OpenSanctionsEntity,
-    normalizedAddress: string,
-  ): boolean {
+  private entityMatchesAddress(entity: OpenSanctionsEntity, normalizedAddress: string): boolean {
     const candidates = this.collectAddressCandidates(entity);
     for (const candidate of candidates) {
       if (!isValidStellarAddress(candidate)) {

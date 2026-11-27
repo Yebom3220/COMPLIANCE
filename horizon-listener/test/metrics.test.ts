@@ -372,6 +372,7 @@ describe('HttpWebhookSender metrics integration', () => {
       url: 'http://localhost:9999/webhook',
       fetchImpl,
       metrics,
+      maxRetries: 0,
     });
 
     await expect(sender.send(makeEvent())).rejects.toThrow(/status 502/);
@@ -388,6 +389,7 @@ describe('HttpWebhookSender metrics integration', () => {
       url: 'http://localhost:9999/webhook',
       fetchImpl,
       metrics,
+      maxRetries: 0,
     });
 
     await expect(sender.send(makeEvent())).rejects.toThrow(/ECONNREFUSED/);

@@ -30,10 +30,7 @@ function run(cmd, args, opts = {}) {
 }
 
 function findPackageDir(name) {
-  const candidates = [
-    path.join(ROOT, 'packages', name),
-    path.join(ROOT, name),
-  ];
+  const candidates = [path.join(ROOT, 'packages', name), path.join(ROOT, name)];
   for (const candidate of candidates) {
     if (fs.existsSync(path.join(candidate, 'package.json'))) {
       return candidate;

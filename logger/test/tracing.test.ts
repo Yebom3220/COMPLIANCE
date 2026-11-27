@@ -37,10 +37,14 @@ describe('trace correlation', () => {
 
     setActiveSpanContext({ traceId: 'trace-1', spanId: 'span-1' });
     logger.info('with context', { ok: true });
-    expect(base.info).toHaveBeenLastCalledWith('with context', { ok: true }, {
-      traceId: 'trace-1',
-      spanId: 'span-1',
-    });
+    expect(base.info).toHaveBeenLastCalledWith(
+      'with context',
+      { ok: true },
+      {
+        traceId: 'trace-1',
+        spanId: 'span-1',
+      },
+    );
   });
 
   it('includes trace fields in jsonLogger output when a span is active', () => {
@@ -66,10 +70,9 @@ describe('trace correlation', () => {
     const base = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
     setActiveSpanContext({ traceId: 'trace-2', spanId: 'span-2' });
     getChildLogger(createTracingLogger(base), { component: 'auth' }).debug('child');
-    expect(base.debug).toHaveBeenCalledWith(
-      { component: 'auth' },
-      'child',
-      { traceId: 'trace-2', spanId: 'span-2' },
-    );
+    expect(base.debug).toHaveBeenCalledWith({ component: 'auth' }, 'child', {
+      traceId: 'trace-2',
+      spanId: 'span-2',
+    });
   });
 });

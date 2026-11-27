@@ -4,10 +4,7 @@
  */
 
 ///<reference types="jest" />
-import {
-  RedisRateLimitStore,
-  RedisEvalLike,
-} from '../examples/redisRateLimitStore';
+import { RedisRateLimitStore, RedisEvalLike } from '../examples/redisRateLimitStore';
 import { rateLimiter } from '../src/rate-limiter';
 
 // ---------------------------------------------------------------------------
@@ -24,7 +21,9 @@ import { rateLimiter } from '../src/rate-limiter';
  *   - Keys expire by comparing wall-clock time (via `Date.now()`), so tests
  *     use `jest.useFakeTimers()` / `jest.advanceTimersByTime()` to control TTLs.
  */
-function makeRedisMock(): jest.Mocked<RedisEvalLike> & { _store: Map<string, { value: number; expiresAt: number }> } {
+function makeRedisMock(): jest.Mocked<RedisEvalLike> & {
+  _store: Map<string, { value: number; expiresAt: number }>;
+} {
   const store = new Map<string, { value: number; expiresAt: number }>();
 
   const mock = {

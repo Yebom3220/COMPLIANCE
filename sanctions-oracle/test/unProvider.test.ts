@@ -6,11 +6,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  UnSanctionsProvider,
-  parseUnSanctionsXml,
-  UN_SANCTIONS_SOURCE,
-} from '../src/unProvider';
+import { UnSanctionsProvider, parseUnSanctionsXml, UN_SANCTIONS_SOURCE } from '../src/unProvider';
 
 const FLAGGED = 'GD7PQQDZ75ZIY3O3CZKO4P6NBRBDBYEM6PKROQUVKMXI6J2SAB4FWYAN';
 const OTHER = 'GCSZ2L4YY3JHAT5ADE2DWP75QOWMKPHCWDO6FG7B6SSZOYNFXXMQHL66';

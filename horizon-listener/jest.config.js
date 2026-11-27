@@ -2,16 +2,6 @@ module.exports = {
   ...require('../jest.base.js'),
   displayName: 'horizon-listener',
   testMatch: ['**/test/**/*.test.ts'],
-  // @stellar/stellar-sdk and @noble/* ship ESM. We must NOT ignore them in
-  // transformIgnorePatterns, and we must route their .js files through
-  // babel-jest (which uses the root babel.config.js) so Jest can execute them
-  // in a CommonJS test environment. TypeScript source files (.ts) are still
-  // handled by ts-jest via the preset.
-  transformIgnorePatterns: ['node_modules/(?!(@stellar|@noble)/)'],
-  transform: {
-    '^.+\\.tsx?$': ['ts-jest', {}],
-    '^.+\\.js$': ['babel-jest', {}],
-  },
   coverageThreshold: {
     global: {
       branches: 70,

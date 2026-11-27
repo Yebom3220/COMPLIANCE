@@ -88,6 +88,19 @@ export interface HorizonListenerOptions {
    * 'none': no ordering guarantee between any events.
    */
   orderingKey?: 'contract' | 'none';
+  /**
+   * What to do when the cursor/startLedger falls outside the RPC retention
+   * window ({@link CursorOutOfRangeError}).
+   * - `'fail'` (default): stop and reject `start()` with the typed error.
+   * - `'skipToOldest'`: log the gap size and resume from the oldest available
+   *   ledger (requires an event source implementing `resetToLedger`).
+   */
+  onGap?: 'fail' | 'skipToOldest';
+}
+
+export interface StartOptions {
+  /** Aborting the signal triggers the same path as `stop()`. */
+  signal?: AbortSignal;
 }
 
 // Below this, polling a remote Soroban RPC is almost certainly a misconfiguration
@@ -134,7 +147,10 @@ const defaultSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
 export class HorizonListener {
   private readonly eventSource: EventSource;
   private readonly onEvent: (event: RawContractEvent) => Promise<void> | void;
-  private readonly onEventFailure?: (event: RawContractEvent, error: unknown) => void | Promise<void>;
+  private readonly onEventFailure?: (
+    event: RawContractEvent,
+    error: unknown,
+  ) => void | Promise<void>;
   private readonly eventRetry?: HorizonListenerOptions['eventRetry'];
   private readonly pollIntervalMs: number;
   private readonly maxRetries: number;
@@ -146,6 +162,8 @@ export class HorizonListener {
   private readonly tracer: AnyTracer;
   private readonly concurrency: number;
   private readonly orderingKey: 'contract' | 'none';
+  private readonly onGap: 'fail' | 'skipToOldest';
+  private handler: (event: RawContractEvent) => Promise<void> | void;
 
   private cursor: string | undefined;
   private running = false;
@@ -176,6 +194,8 @@ export class HorizonListener {
     this.tracer = options.tracer ?? new NoopTracer();
     this.concurrency = Math.max(1, Math.floor(options.concurrency ?? 1));
     this.orderingKey = options.orderingKey ?? 'contract';
+    this.onGap = options.onGap ?? 'fail';
+    this.handler = this.onEvent;
   }
 
   // Soroban RPC's getEvents is a polling/cursor API, not a persistent stream, so
@@ -325,7 +345,10 @@ export class HorizonListener {
             continue;
           }
           this.running = false;
-          this.logger.error('horizon-listener: cursor is outside the RPC retention window, stopping', err);
+          this.logger.error(
+            'horizon-listener: cursor is outside the RPC retention window, stopping',
+            err,
+          );
           throw err;
         }
 
@@ -452,9 +475,7 @@ export class HorizonListener {
         }
       }
     };
-    await Promise.all(
-      Array.from({ length: Math.min(this.concurrency, queue.length) }, worker),
-    );
+    await Promise.all(Array.from({ length: Math.min(this.concurrency, queue.length) }, worker));
   }
 
   private async processEvent(event: RawContractEvent, relayContext: TracingContext): Promise<void> {
@@ -471,15 +492,13 @@ export class HorizonListener {
     relaySpan.setAttribute('event.ledger', event.ledger);
 
     this.logger.info('horizon-listener: received contract event', event);
-    const maxEventAttempts = this.eventRetry
-      ? Math.max(1, this.eventRetry.maxRetries ?? 3)
-      : 1;
+    const maxEventAttempts = this.eventRetry ? Math.max(1, this.eventRetry.maxRetries ?? 3) : 1;
     let eventError: unknown;
     let eventSucceeded = false;
 
     for (let eventAttempt = 1; eventAttempt <= maxEventAttempts; eventAttempt += 1) {
       try {
-        await this.onEvent(event);
+        await this.handler(event);
         eventSucceeded = true;
         break;
       } catch (err) {

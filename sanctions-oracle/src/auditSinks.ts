@@ -76,7 +76,7 @@ export function createS3AuditLogger(options: S3AuditSinkOptions): AuditLogger {
     options.client ??
     (() => {
       const sdk = loadSdk<{
-        S3Client: new () => S3PutObjectClient;
+        S3Client: new (config?: Record<string, unknown>) => S3PutObjectClient;
       }>('@aws-sdk/client-s3');
       return new sdk.S3Client({});
     })();
@@ -113,7 +113,10 @@ export function createGcsAuditLogger(options: GcsAuditSinkOptions): AuditLogger 
 
   return serialize(async (entry) => {
     const key = objectKey(options.prefix, entry);
-    await client.bucket(options.bucket).file(key).save(`${JSON.stringify(entry)}\n`);
+    await client
+      .bucket(options.bucket)
+      .file(key)
+      .save(`${JSON.stringify(entry)}\n`);
   });
 }
 
