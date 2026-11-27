@@ -100,17 +100,35 @@ export interface HttpWebhookSenderOptions {
 }
 
 /**
+ * Default freshness window (in seconds) applied by
+ * {@link verifyWebhookSignature} when no `toleranceSeconds` is supplied.
+ */
+export const DEFAULT_WEBHOOK_TOLERANCE_SECONDS = 300;
+
+/**
  * Verifies an `X-Signature` header produced by {@link HttpWebhookSender}
  * against one or more secrets. Returns true when any signature in the header
  * matches any secret, so receivers can accept both old and new secrets
- * during a rotation window. Does not check timestamp freshness.
+ * during a rotation window.
+ *
+ * The `X-Timestamp` header is also checked for freshness: timestamps older
+ * than `toleranceSeconds` (stale/replayed) or further in the future than
+ * `toleranceSeconds` (clock skew / forged) are rejected. Pass
+ * `toleranceSeconds: 0` to disable the freshness check entirely.
  */
 export function verifyWebhookSignature(
   rawBody: string | Buffer,
   timestamp: string,
   signatureHeader: string,
   secrets: string | string[],
+  toleranceSeconds: number = DEFAULT_WEBHOOK_TOLERANCE_SECONDS,
 ): boolean {
+  if (toleranceSeconds > 0) {
+    const ts = Number(timestamp);
+    if (!Number.isFinite(ts)) return false;
+    const nowSeconds = Date.now() / 1000;
+    if (Math.abs(nowSeconds - ts) > toleranceSeconds) return false;
+  }
   const provided = signatureHeader.split(',').map((s) => Buffer.from(s.trim()));
   const material = Buffer.concat([Buffer.from(`${timestamp}.`), Buffer.from(rawBody)]);
   return (Array.isArray(secrets) ? secrets : [secrets]).some((secret) => {

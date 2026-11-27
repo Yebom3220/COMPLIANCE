@@ -41,6 +41,7 @@ export {
   HttpWebhookSender,
   WebhookHttpError,
   verifyWebhookSignature,
+  DEFAULT_WEBHOOK_TOLERANCE_SECONDS,
   type WebhookSender,
   type HttpWebhookSenderOptions,
 } from './webhook';
