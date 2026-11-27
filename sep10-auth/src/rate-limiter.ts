@@ -30,11 +30,6 @@ export interface RateLimiterOptions {
    * Pass a value to bound memory under key-flood attacks (e.g. spoofed IPs).
    */
   maxKeys?: number;
-  /**
-   * When `true` (default), set `RateLimit-Limit`, `RateLimit-Remaining`, and
-   * `RateLimit-Reset` headers on every response. Set to `false` to suppress them.
-   */
-  standardHeaders?: boolean;
 }
 
 export interface RateLimitDecision {
