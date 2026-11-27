@@ -1303,6 +1303,10 @@ export interface CliArgs {
   notifyWebhookUrl?: string;
   /** Hard deadline in milliseconds; no new checks start once elapsed. */
   maxDurationMs?: number;
+  /** Time-to-live for cached provider results, in milliseconds. */
+  cacheTtlMs?: number;
+  /** Disable the persistent provider-result cache entirely. */
+  noCache?: boolean;
 }
 
 /** Logger that writes every level to stderr, keeping stdout clean for `--json`. */
@@ -1440,6 +1444,18 @@ export function parseArgs(argv: string[]): CliArgs {
         args.notifyWebhookUrl = readValue(arg, i);
         i += 1;
         break;
+      case '--cache-ttl': {
+        const ms = Number(readValue(arg, i));
+        if (!Number.isFinite(ms) || ms <= 0) {
+          throw new Error('--cache-ttl must be a positive number of milliseconds');
+        }
+        args.cacheTtlMs = ms;
+        i += 1;
+        break;
+      }
+      case '--no-cache':
+        args.noCache = true;
+        break;
       case '--help':
       case '-h':
         args.help = true;
@@ -1503,6 +1519,9 @@ OPTIONS:
                                also settable via SANCTIONS_ORACLE_SCHEDULER_LOCK)
   --notify-webhook <url>      POST redacted sync results to a Slack-compatible webhook
                                (or set SANCTIONS_ORACLE_NOTIFY_WEBHOOK)
+  --cache-ttl <ms>            Time-to-live for cached provider results, in milliseconds
+                               (default: 3600000, i.e. one hour)
+  --no-cache                  Disable the provider-result cache; every run re-fetches
   --help, -h                  Show this help message
 
 ENVIRONMENT:
@@ -1758,6 +1777,11 @@ async function runCliOnce(argv?: string[]): Promise<void> {
     auditLoggers.push(createGcsAuditLogger({ bucket, prefix: rest.join('/') || undefined }));
   }
   const auditLogger = auditLoggers.length > 0 ? combineAuditLoggers(...auditLoggers) : undefined;
+  // Persistent provider-result cache, stored alongside the checkpoint store.
+  // --no-cache bypasses both reads and writes.
+  const cache = args.noCache
+    ? undefined
+    : new ProviderResultCache(args.cacheTtlMs ?? 3600000);
 
   const writer = createRpcDenylistWriter({
     rpcUrl: args.rpcUrl,
@@ -1794,6 +1818,7 @@ async function runCliOnce(argv?: string[]): Promise<void> {
     checkpoint,
     resume: Boolean(checkpoint),
     ...(notifier ? { notifier } : {}),
+    ...(cache ? { cache } : {}),
   });
   // CLI-only: machine-readable result to stdout (see dry-run branch above).
   // eslint-disable-next-line no-console
