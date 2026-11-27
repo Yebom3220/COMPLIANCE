@@ -5,6 +5,9 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "module": "dist/index.mjs",
+  "bin": {
+    "sep10-auth": "dist/cli.js"
+  },
   "exports": {
     ".": {
       "import": {
@@ -40,7 +43,8 @@
     "build": "tsc -b . && node ../scripts/build-esm-wrappers.js .",
     "typecheck": "tsc -p . --noEmit",
     "test": "jest",
-    "bench": "ts-node bench/challenge-throughput.ts"
+    "bench": "ts-node bench/challenge-throughput.ts",
+    "cli": "ts-node src/cli.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^16.0.1",

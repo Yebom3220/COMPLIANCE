@@ -10,7 +10,46 @@
  * alias is tracked as a follow-up discussion.
  */
 
+/**
+ * @example
+ * ```ts
+ * import { HorizonListener } from '@compliance-adapters/horizon-listener';
+ *
+ * const listener = new HorizonListener({
+ *   rpcUrl: 'https://soroban-testnet.stellar.org',
+ *   contractIds: ['CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM'],
+ *   startLedger: 1000,
+ * });
+ * await listener.start();
+ * ```
+ */
 export { HorizonListener, type HorizonListenerOptions, type Logger } from './listener';
+/**
+ * @example
+ * ```ts
+ * import { RpcEventSource } from '@compliance-adapters/horizon-listener';
+ *
+ * const source = new RpcEventSource({
+ *   rpcUrl: 'https://soroban-testnet.stellar.org',
+ *   contractIds: ['CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM'],
+ * });
+ * for await (const event of source.events()) {
+ *   console.log(event.contractId, event.ledger);
+ * }
+ * ```
+ *
+ * @example
+ * ```ts
+ * import { toCursorOutOfRangeError } from '@compliance-adapters/horizon-listener';
+ *
+ * try {
+ *   await source.events();
+ * } catch (err) {
+ *   const cursorErr = toCursorOutOfRangeError(err);
+ *   if (cursorErr) console.warn('cursor out of range:', cursorErr.message);
+ * }
+ * ```
+ */
 export {
   RpcEventSource,
   CursorOutOfRangeError,
@@ -20,6 +59,16 @@ export {
   type RpcEventSourceOptions,
   type RpcEventType,
 } from './eventSource';
+/**
+ * @example
+ * ```ts
+ * import { toJsonSafe, decodeScValToJson, decodeTopicToString } from '@compliance-adapters/horizon-listener';
+ *
+ * const json = decodeScValToJson(event.value);
+ * const topic = decodeTopicToString(event.topic[0]);
+ * const safe = toJsonSafe({ topic, json });
+ * ```
+ */
 export {
   toJsonSafe,
   decodeScValToJson,
@@ -27,6 +76,27 @@ export {
   type EventDecodeMode,
   type JsonSafeValue,
 } from './decode';
+/**
+ * @example
+ * ```ts
+ * import { InMemoryDeadLetterQueue, replayDeadLetterQueue } from '@compliance-adapters/horizon-listener';
+ *
+ * const dlq = new InMemoryDeadLetterQueue();
+ * await dlq.push({ event, error: 'webhook failed', attempts: 3 });
+ * const result = await replayDeadLetterQueue(dlq, async (entry) => {
+ *   await forward(entry.event);
+ * });
+ * console.log(`replayed ${result.replayed}, failed ${result.failed}`);
+ * ```
+ *
+ * @example
+ * ```ts
+ * import { FileDeadLetterQueue } from '@compliance-adapters/horizon-listener';
+ *
+ * const dlq = new FileDeadLetterQueue({ path: './dead-letters.jsonl' });
+ * await dlq.push({ event, error: 'webhook failed', attempts: 3 });
+ * ```
+ */
 export {
   InMemoryDeadLetterQueue,
   FileDeadLetterQueue,
@@ -77,6 +147,19 @@ export {
   type Outcome,
   type MetricsRegistryOptions,
 } from './metrics';
+/**
+ * @example
+ * ```ts
+ * import { DefaultTracer, NoopTracer, extractTraceContext } from '@compliance-adapters/horizon-listener';
+ *
+ * const tracer = new DefaultTracer({ serviceName: 'horizon-listener' });
+ * const span = tracer.startSpan('forward_event');
+ * span.end();
+ *
+ * const ctx = extractTraceContext({ traceparent: '00-...-...-01' });
+ * const noop = new NoopTracer();
+ * ```
+ */
 export {
   DefaultTracer,
   NoopTracer,
